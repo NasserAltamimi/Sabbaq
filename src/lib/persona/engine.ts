@@ -1,5 +1,6 @@
 import questionData from "../../data/questions.json";
 import eventData from "../../data/event-weights.json";
+import { rankBehavior } from "./behavior";
 import {
   readable,
   type Answer,
@@ -12,15 +13,9 @@ import {
   type TrackedEvent,
 } from "./types";
 
-// نسخة أولية بقواعد واضحة. ناصر يقدر يبدّل منطق scoreSession كامل،
-// والواجهة تعتمد على شكل SessionScore بس.
-
 const questions = questionData as Question[];
 type Rule = { plan?: number; sections?: Record<string, Record<string, number>> };
 const weights: Record<string, Rule> = eventData;
-
-// حدود الميزانية من سؤال الميزانية: قيد صريح، مو مجرد تفضيل.
-const budgetCaps: Record<string, number> = { low: 50, mid: 100 };
 
 const usageTraits = new Set(["سوشل", "بيانات_عالية", "بيانات_متوسطة", "دولي", "مكالمات_محلية"]);
 
@@ -106,16 +101,10 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
     }
   }
 
-  const budget = answers.find((a) => a.question_id === "q4_budget")?.option_id;
-  const cap = budget ? budgetCaps[budget] : undefined;
   const excluded: Excluded[] = [];
   const eligible = catalog.filter((p) => {
     if (p.audience === "visitor") {
       excluded.push({ planId: p.id, reason: "باقات الزوار" });
-      return false;
-    }
-    if (cap !== undefined && p.price > cap) {
-      excluded.push({ planId: p.id, reason: "فوق ميزانيتك " + cap.toLocaleString("ar-SA") + " ريال" });
       return false;
     }
     return true;
@@ -144,5 +133,13 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
         catalog.find((p) => p.id === a.planId)!.price - catalog.find((p) => p.id === b.planId)!.price,
     );
 
-  return { traits, ranking, excluded, impacts, persona: personaOf(traits, answers, signals), explanations };
+  const learned = rankBehavior(events, catalog, eligible);
+  const persona = personaOf(traits, answers, signals + (learned?.evidence ?? 0));
+  return {
+    traits, ranking: learned?.ranking ?? ranking, excluded, impacts, explanations,
+    persona: learned && !answers.length
+      ? { ...persona, title: "اهتمام يتشكّل من تصفّحك", description: "ترتيب الباقات يتحدّث مع الإشارات الجديدة في هالجلسة." }
+      : persona,
+    ...(learned ? { priceInterest: learned.priceInterest, rankingSource: "xgboost" as const } : {}),
+  };
 }

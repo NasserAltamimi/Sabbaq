@@ -319,3 +319,9 @@ ul.ans { padding-right: 32px; }
   main { grid-template-columns: 1fr; direction: rtl; }
   .device { position: static; height: 720px; max-width: 400px; margin: 0 auto; width: 100%; }
 }
+
+.live-summary { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.live-summary div { display: grid; gap: 3px; }
+.live-summary small { color: var(--muted); }
+.live-summary strong { font-size: 1.24rem; }
+.model-label { margin-inline-start: auto; color: var(--muted); font-size: .82rem; }
