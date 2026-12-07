@@ -136,7 +136,8 @@ document.addEventListener("mousemove", (e) => {
 let history: { step: number; value: number; label: string }[] = [];
 
 function track(type: string, payload: Payload = {}) {
-  session.track(type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen, payload);
+  const eventScreen = type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen;
+  session.track(type, eventScreen, payload);
   const next = scoreSession(answers, session.events, catalog);
   const old = result.ranking.map((r) => r.planId);
   const topChanged = next.ranking.slice(0, 3).some((r, i) => r.planId !== old[i]);
