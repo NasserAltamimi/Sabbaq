@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#142d26">
+<title>سَبّاق | قارن باقات الجوال</title>
+<style>
+:root{color-scheme:light;--ink:#142d26;--muted:#52685e;--line:#d6e2da;--paper:#f4f7f2;--accent:#dcf99c;--white:#fff;--radius:20px}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Tahoma,Arial,sans-serif;line-height:1.55}button,select{font:inherit;color:inherit}button,select,summary{cursor:pointer}a{color:inherit}button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #588a3c;outline-offset:3px}h1,h2,h3,p{margin:0}[hidden]{display:none!important}.shell{width:min(1136px,calc(100% - 40px));margin-inline:auto}
+header{background:var(--white);border-bottom:1px solid var(--line)}.bar{height:72px;display:flex;align-items:center;justify-content:space-between;gap:14px}.brand{font-weight:900;font-size:25px;display:flex;align-items:center;gap:9px;text-decoration:none}.mark{display:grid;place-content:center;width:32px;height:32px;background:var(--accent);border-radius:10px;font-size:20px}.button,.chip,select{border:1px solid var(--line);border-radius:11px;background:var(--white);padding:8px 13px;font-weight:700}.button:hover,.chip:hover{border-color:#60816e}.button:disabled{opacity:.45;cursor:default}.primary{background:var(--ink);border-color:var(--ink);color:white}.quiet{background:transparent}.hero{position:relative;overflow:hidden;isolation:isolate;margin-top:24px;padding:40px 36px;background:var(--ink);color:white;border-radius:27px}.hero h1{font-size:clamp(31px,5vw,57px);line-height:1.24;letter-spacing:-.035em;max-width:700px}.hero p{color:#dce9dc;margin-top:12px;max-width:570px}.hero .kicker{display:block;color:var(--accent);font-weight:700;margin-bottom:8px}.hero::before,.hero::after{content:"";position:absolute;z-index:-1;inset-inline-end:3%;top:-100px;width:390px;height:390px;border:1px solid #5c8068;border-radius:50%;box-shadow:0 0 0 24px #355647,0 0 0 48px #294b3c,0 0 0 72px #244337;opacity:.6}.hero::after{width:180px;height:180px;top:10px;inset-inline-end:12%;background:repeating-linear-gradient(130deg,transparent 0 10px,#56735f 11px 12px);box-shadow:none}
+.recommendation{margin:18px 0 24px;background:#e7f3dc;border:1px solid #c9ddbb;border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:105px}.recommendation h2{font-size:17px}.recommendation p{color:#365142;font-size:14px;margin-top:4px}.recommendation strong{font-size:16px}.catalog-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap}.catalog-head span,.note,footer{color:var(--muted);font-size:13px}.controls{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:13px 0 17px}.controls>div{display:flex;gap:6px;flex-wrap:wrap}.chip[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.card{border:1px solid var(--line);border-radius:var(--radius);background:white;padding:17px;display:grid;align-content:start;gap:7px}.card h3{font-size:18px}.provider{display:inline-block;justify-self:start;width:max-content;border-radius:999px;font-size:12px;font-weight:700;padding:3px 9px;background:#ecf4ee}.zain{background:#f0e9f8;color:#573176}.mobily{background:#e4f2fb;color:#155880}.stc{background:#ece7ff;color:#472498}.price{font-size:25px;font-weight:900}.price small{font-size:12px;color:var(--muted);font-weight:400}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;border-block:1px solid var(--line);padding:9px 0;margin:4px 0 6px}.metric{display:grid;font-size:13px;gap:2px}.metric span{color:var(--muted);font-size:11px}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions>*{flex:1;text-align:center}.comparison-active{background:#e7f3dc;border-color:#91ac88}.empty{border:1px dashed #a9bdb1;padding:26px;border-radius:16px;grid-column:1/-1}.note{min-height:20px}footer{padding:25px 0 36px}footer details{margin-bottom:12px}footer summary{font-weight:700}footer a{line-height:2.1}.source-links{display:flex;gap:13px;flex-wrap:wrap}
+dialog{width:min(690px,calc(100% - 26px));padding:0;border:1px solid var(--line);border-radius:20px;color:var(--ink);max-height:85vh}dialog::backdrop{background:#11241bc2}.dialog-head{padding:15px 19px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line)}.dialog-body{padding:17px 19px}.dialog-body p{margin:8px 0}.source{display:inline-block;margin-top:12px;color:#2a6747;font-weight:700}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:start;font-size:14px}th,td{text-align:start;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}thead th{background:#eff5eb}table .button{margin-top:6px;font-size:12px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.shell{width:calc(100% - 24px)}.bar{height:60px}.hero{margin-top:13px;padding:24px 17px}.hero::before,.hero::after{opacity:.22}.grid{grid-template-columns:1fr}.recommendation{padding:13px;align-items:flex-start}.recommendation .button{font-size:12px;white-space:nowrap}.controls select{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="shell bar"><a class="brand" href="#top"><span class="mark" aria-hidden="true">↗</span> سَبّاق</a><button id="compare-button" class="button" disabled>المقارنة <span id="compare-count">٠</span></button></div></header>
+<main class="shell" id="top">
+  <section class="hero"><span class="kicker">باقات مسبقة الدفع</span><h1>لقّ باقة الجوال اللي تناسبك</h1><p>تصفّح باقات زين وموبايلي وسوا، وقارن السعر والإنترنت والدقائق في مكان واحد.</p></section>
+  <section class="recommendation" aria-labelledby="recommendation-title">
+    <div aria-live="polite" aria-atomic="true"><h2 id="recommendation-title">مقترحة لك</h2><p id="recommendation-copy">افتح تفاصيل باقة أو أضفها للمقارنة عشان يظهر لك اقتراح يناسب تصفّحك.</p></div>
+    <button id="recommendation-button" class="button primary" hidden>عرض الباقة</button>
+  </section>
+  <section aria-labelledby="catalog-title">
+    <div class="catalog-head"><h2 id="catalog-title">استكشف الباقات</h2><span id="result-count" aria-live="polite"></span></div>
+    <div class="controls">
+      <div id="providers" role="group" aria-label="الشركة"></div>
+      <div><select id="budget" aria-label="الميزانية"><option value="">كل الأسعار</option><option value="90">حتى ٩٠ ريال</option><option value="130">حتى ١٣٠ ريال</option><option value="200">حتى ٢٠٠ ريال</option></select><select id="sort" aria-label="الترتيب"><option value="price">السعر أولاً</option><option value="data">البيانات الأكثر</option></select></div>
+    </div>
+    <div id="cards" class="grid"></div>
+  </section>
+  <footer><details><summary>مصادر الأسعار والباقات</summary><p>عيّنة من صفحات المشغّلين. تعرض سوا السعر شامل الضريبة، وتحتسب موبايلي ضريبتها عند الشحن. نستخدم تكلفة الشحن التقديرية في فلتر الميزانية والمقارنة. المزايا والعروض قابلة للتغيير.</p><div id="source-links" class="source-links"></div></details><button id="reset" class="button quiet">بدء جلسة جديدة</button><p id="status" class="note" role="status"></p></footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><form method="dialog"><button class="button" aria-label="إغلاق النافذة">إغلاق</button></form></div><div id="dialog-body" class="dialog-body"></div></dialog>
+<script>
+const sources = {
+  zain: { name: "زين", url: "https://shop.sa.zain.com/ar/product/prepaid-voice-shabab-digital" },
+  mobily: { name: "موبايلي", url: "https://www.mobily.com.sa/wps/portal/web/personal/prepaid-plans/%21ut/p/z0/04_Sj9CPykssy0xPLMnMz0vMAfIjo8zizQJdXA28DQwDLMwMLAwCQ32cnSx8zQ0NjIz0gxOL9L30o_ArAppiVOTr7JuuH1WQWJKhm5mXlq8fUVCUWpCYmaJbkJOYV6xfkO0eDgB9GOSt/" },
+  stc: { name: "سوا", url: "https://www.stc.com.sa/ar/personal/mobile/packages/prepaid.html" }
+};
+// The catalog uses the listed allowance and excludes Mobily's temporary add-ons.
+// Null means that the source did not specify an allowance. Infinity means unlimited.
+const plans = [
+  ["zain-79", "شباب ٧٩", 79, 15, 15, 500],
+  ["zain-119", "شباب ١١٩", 119, 30, Infinity, 1500],
+  ["zain-169", "شباب ١٦٩", 169, 60, Infinity, Infinity],
+  ["zain-199", "شباب ١٩٩", 199, 80, Infinity, 1500],
+  ["mobily-30", "مسبقة الدفع ٣٠", 30, 1, 1, 100],
+  ["mobily-75", "مسبقة الدفع ٧٥", 75, 10, 10, 500],
+  ["mobily-110", "مسبقة الدفع ١١٠", 110, 25, 30, 1500],
+  ["mobily-150", "مسبقة الدفع ١٥٠", 150, 55, Infinity, 3000],
+  ["stc-65", "سوا لايك", 74.75, 10, 15, null, "٥٣٠ دقيقة داخل الشبكة"],
+  ["stc-110", "سوا شير", 126.5, 40, 45, 1150],
+  ["stc-120", "سوا ١٢٠", 138, 45, null, 1300, "", "واتساب وسناب شات وفيسبوك بلا حد"],
+  ["stc-150", "سوا ١٥٠", 172.5, 70, Infinity, 1180]
+].map(([id, name, price, data, social, minutes, minuteNote, socialNote]) => {
+  const provider = id.split("-")[0];
+  return { id, name, provider, price, cost: provider === "mobily" ? Math.round(price * 115) / 100 : price,
+    data, social, minutes, minuteNote, socialNote };
+});
+const byId = new Map(plans.map(plan => [plan.id, plan]));
+const number = new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 2 });
+const $ = id => document.getElementById(id);
+const comparison = new Set();
+const exposures = new Map();
+const events = [];
+let sessionId = makeSessionId();
+let provider = "";
+let recommendation = null;
+let lastIntentAt = 0;
+let detail = null;
+let dialogView = "";
+const dialog = $("dialog");
+
+function makeSessionId() {
+  return globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+function track(name, properties = {}) {
+  events.push({ name, session_id: sessionId, timestamp: Date.now(), ...properties });
+}
+function quantity(value, unit) {
+  if (value === Infinity) return "لا محدود";
+  return value == null ? "—" : number.format(value) + " " + unit;
+}
+function cost(plan) { return number.format(plan.cost) + " ريال"; }
+function available() {
+  const ceiling = Number($("budget").value);
+  return plans.filter(plan => (!provider || plan.provider === provider) && (!ceiling || plan.cost <= ceiling));
+}
+function showPlan(plan) {
+  return `<article class="card" data-plan="${plan.id}">
+    <span class="provider ${plan.provider}">${sources[plan.provider].name}</span>
+    <h3>${plan.name}</h3>
+    <div class="price">${number.format(plan.price)} <small>ريال · ٤ أسابيع</small></div>
+    <p class="note">${plan.provider === "mobily" ? "الشحن التقديري " + cost(plan) : ""}</p>
+    ${metrics(plan)}
+    <div class="actions"><button class="button primary" data-open="${plan.id}">التفاصيل</button>
+    <button class="button" data-compare="${plan.id}">أضف للمقارنة</button></div>
+  </article>`;
+}
+function metrics(plan) {
+  return `<div class="metrics">
+    <div class="metric"><span>إنترنت</span><b>${quantity(plan.data,"جيجا")}</b></div>
+    <div class="metric"><span>سوشال</span><b>${plan.socialNote || quantity(plan.social,"جيجا")}</b></div>
+    <div class="metric"><span>دقائق</span><b>${plan.minuteNote || quantity(plan.minutes,"دقيقة")}</b></div>
+  </div>`;
+}
+function renderCatalog() {
+  observer.disconnect();
+  for (const card of exposures.keys()) endExposure(card);
+  const listed = available().sort($("sort").value === "data"
+    ? (a,b) => b.data - a.data || a.cost - b.cost : (a,b) => a.cost - b.cost);
+  $("result-count").textContent = number.format(listed.length) + " باقة";
+  $("cards").innerHTML = listed.map(showPlan).join("") || '<p class="empty">ما فيه باقات تطابق الفلاتر الحالية.</p>';
+  $("cards").querySelectorAll("[data-plan]").forEach((card,index) => {
+    card.dataset.position = index + 1;
+    observer.observe(card);
+  });
+  updateComparison();
+  updateRecommendation();
+}
+function endExposure(card) {
+  const exposure = exposures.get(card);
+  if (!exposure) return;
+  clearTimeout(exposure.impressionTimer);
+  clearTimeout(exposure.dwellTimer);
+  if (exposure.seen) track("plan_view_ended", { ...exposure.context, duration_ms: Math.round(performance.now() - exposure.start) });
+  exposures.delete(card);
+}
+const observer = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const card = entry.target;
+    if (entry.intersectionRatio < .5 || document.hidden || dialog.open) {
+      endExposure(card);
+      continue;
+    }
+    if (exposures.has(card)) continue;
+    const exposure = { start: performance.now(), seen: false, context: {
+      plan_id: card.dataset.plan, source: "catalog", position: Number(card.dataset.position),
+      exposure_id: makeSessionId()
+    }};
+    exposures.set(card, exposure);
+    exposure.impressionTimer = setTimeout(() => {
+      exposure.seen = true;
+      track("plan_impression", exposure.context);
+    }, 1000);
+    scheduleDwell(card, exposure);
+  }
+}, { threshold: .5 });
+
+function scheduleDwell(card, exposure) {
+  clearTimeout(exposure.dwellTimer);
+  if (exposure.dwelled || !lastIntentAt) return;
+  exposure.dwellTimer = setTimeout(() => {
+    const rect = card.getBoundingClientRect();
+    const center = rect.top + rect.height / 2;
+    if (document.hidden || dialog.open || center < innerHeight * .28 || center > innerHeight * .72) return;
+    exposure.dwelled = true;
+    track("plan_dwelled", { ...exposure.context, duration_ms: Math.round(performance.now() - exposure.start) });
+    updateRecommendation();
+  }, Math.max(2300 - (performance.now() - exposure.start), 850));
+}
+function rankPlans(candidates) {
+  const signals = new Map();
+  const strengths = { plan_dwelled: 1, plan_opened: 3, plan_compare_added: 5 };
+  for (const event of events) {
+    const weight = strengths[event.name];
+    if (!weight || event.source === "recommendation" || (weight === 5 && !comparison.has(event.plan_id))) continue;
+    signals.set(event.plan_id, Math.max(signals.get(event.plan_id) || 0, weight));
+  }
+  const anchors = [...signals].map(([id,weight]) => ({ plan: byId.get(id), weight }));
+  if (!anchors.length) return null;
+  const chooseData = $("sort").value === "data";
+  const dataSimilarity = (a,b) => Math.exp(-Math.abs(Math.log1p(a) - Math.log1p(b)));
+  const ranked = candidates.map(plan => {
+    let score = 0;
+    for (const { plan: seen, weight } of anchors) {
+      const priceFit = Math.exp(-Math.abs(plan.cost - seen.cost) / 42);
+      const dataFit = dataSimilarity(plan.data, seen.data);
+      score += weight * (priceFit * .62 + dataFit * .27 + (plan.provider === seen.provider ? .11 : 0));
+    }
+    if (chooseData) score += Math.min(plan.data, 80) / 80;
+    return { plan, score };
+  }).sort((a,b) => b.score - a.score || a.plan.cost - b.plan.cost);
+  const result = ranked.find(({ plan }) => !signals.has(plan.id)) || ranked[0];
+  if (!result) return null;
+  const closest = anchors.slice().sort((a,b) => (
+    Math.abs(a.plan.cost - result.plan.cost) - Math.abs(b.plan.cost - result.plan.cost) || b.weight - a.weight
+  ))[0];
+  const verb = closest.weight === 5 ? "أضفتها للمقارنة" : closest.weight === 3 ? "فتحت تفاصيلها" : "شفتها مؤخرًا";
+  const closePrice = Math.abs(closest.plan.cost - result.plan.cost) <= 35;
+  return { plan: result.plan, reason: result.plan.id === closest.plan.id ? "باقة " + verb
+    : closePrice ? "سعرها قريب من باقة " + verb : "خيار ضمن الفلاتر اللي اخترتها" };
+}
+function updateRecommendation() {
+  const next = rankPlans(available());
+  if (next?.plan.id !== recommendation?.plan.id && next) {
+    next.id = makeSessionId();
+    track("recommendation_updated", { plan_id: next.plan.id, recommendation_id: next.id });
+  } else if (next) next.id = recommendation.id;
+  recommendation = next;
+  $("recommendation-button").hidden = !next;
+  const label = next ? next.plan.name + " · " + sources[next.plan.provider].name + " · " + cost(next.plan) : "";
+  const message = next ? label + " — " + next.reason : "افتح تفاصيل باقة أو أضفها للمقارنة عشان يظهر لك اقتراح يناسب تصفّحك.";
+  if ($("recommendation-copy").textContent !== message) $("recommendation-copy").textContent = message;
+}
+function updateComparison() {
+  $("compare-count").textContent = number.format(comparison.size);
+  $("compare-button").disabled = !comparison.size;
+  document.querySelectorAll("[data-compare]").forEach(button => {
+    const selected = comparison.has(button.dataset.compare);
+    button.classList.toggle("comparison-active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+    button.textContent = selected ? "تمت الإضافة" : "أضف للمقارنة";
+  });
+}
+function toggleCompare(id) {
+  const removing = comparison.has(id);
+  if (!removing && comparison.size >= 3) {
+    const message = "المقارنة تستوعب ثلاث باقات. شل باقة أول.";
+    $("status").textContent = message;
+    if (dialog.open) $("dialog-status").textContent = message;
+    else openComparison(message);
+    return;
+  }
+  if (removing) comparison.delete(id); else comparison.add(id);
+  track(removing ? "plan_compare_removed" : "plan_compare_added", {
+    plan_id: id, source: dialogView || "catalog", compared_plan_ids: [...comparison]
+  });
+  $("status").textContent = removing ? "أزلنا الباقة من المقارنة." : "أضفنا الباقة للمقارنة.";
+  updateComparison();
+  updateRecommendation();
+  if (dialogView === "comparison") openComparison();
+  if (dialogView === "details") $("dialog-status").textContent = $("status").textContent;
+}
+function showDialog(view,title,html) {
+  dialogView = view;
+  $("dialog-title").textContent = title;
+  $("dialog-body").innerHTML = html + '<p id="dialog-status" class="note" role="status"></p>';
+  if (!dialog.open) {
+    for (const card of exposures.keys()) endExposure(card);
+    observer.disconnect();
+    dialog.showModal();
+  }
+  updateComparison();
+}
+function openDetails(id, source, position) {
+  detail = byId.get(id);
+  const providerInfo = sources[detail.provider];
+  track("plan_opened", { plan_id: id, source, position, recommendation_id: source === "recommendation" ? recommendation.id : undefined });
+  updateRecommendation();
+  showDialog("details", detail.name,
+    `<span class="provider ${detail.provider}">${providerInfo.name}</span>
+    <p class="price">${cost(detail)} <small>لكل ٤ أسابيع${detail.provider === "mobily" ? " · تكلفة الشحن التقديرية" : ""}</small></p>
+    ${metrics(detail)}<button class="button" data-compare="${detail.id}">أضف للمقارنة</button>
+    <br><a class="source" data-source-plan="${id}" href="${providerInfo.url}" target="_blank" rel="noopener">راجع الباقة في موقع المشغّل ↗</a>`);
+}
+function openComparison(message = "") {
+  const selected = [...comparison].map(id => byId.get(id));
+  const rows = [
+    ["التكلفة لكل ٤ أسابيع", cost],
+    ["الإنترنت", plan => quantity(plan.data, "جيجا")],
+    ["السوشال", plan => plan.socialNote || quantity(plan.social, "جيجا")],
+    ["الدقائق", plan => plan.minuteNote || quantity(plan.minutes, "دقيقة")]
+  ];
+  showDialog("comparison", "قارن باقاتك", selected.length ? `<div class="table-wrap"><table>
+    <thead><tr><th scope="col">المزايا</th>${selected.map(plan => `<th scope="col">${plan.name}<br>${sources[plan.provider].name}<br><button class="button" data-remove="${plan.id}">إزالة</button></th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([label,value]) => `<tr><th scope="row">${label}</th>${selected.map(plan => `<td>${value(plan)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="note">تكلفة موبايلي في المقارنة تشمل الشحن التقديري.</p>` : "<p>أضف باقات من القائمة عشان تقارن بينها.</p>");
+  $("dialog-status").textContent = message;
+}
+
+$("providers").innerHTML = [["", "الكل"], ...Object.entries(sources).map(([id,value]) => [id,value.name])]
+  .map(([id,name]) => `<button class="chip" data-provider="${id}" aria-pressed="${!id}">${name}</button>`).join("");
+$("source-links").innerHTML = Object.values(sources).map(({ name,url }) =>
+  `<a href="${url}" target="_blank" rel="noopener">باقات ${name} ↗</a>`).join("");
+$("providers").addEventListener("click", event => {
+  const button = event.target.closest("[data-provider]");
+  if (!button || button.dataset.provider === provider) return;
+  provider = button.dataset.provider;
+  $("providers").querySelectorAll("button").forEach(chip => chip.setAttribute("aria-pressed", String(chip === button)));
+  track("plan_filter_applied", { filter: "provider", value: provider, result_count: available().length });
+  renderCatalog();
+});
+$("budget").addEventListener("change", () => {
+  track("plan_filter_applied", { filter: "budget", value: Number($("budget").value) || null, result_count: available().length });
+  renderCatalog();
+});
+$("sort").addEventListener("change", () => {
+  track("plan_sort_changed", { value: $("sort").value });
+  renderCatalog();
+});
+document.addEventListener("click", event => {
+  const open = event.target.closest("[data-open]");
+  const compare = event.target.closest("[data-compare], [data-remove]");
+  const source = event.target.closest("[data-source-plan]");
+  if (open) openDetails(open.dataset.open, "catalog", Number(open.closest("[data-plan]").dataset.position));
+  if (compare) toggleCompare(compare.dataset.compare || compare.dataset.remove);
+  if (source) track("operator_link_clicked", { plan_id: source.dataset.sourcePlan });
+});
+$("compare-button").addEventListener("click", () => {
+  track("plan_comparison_opened", { compared_plan_ids: [...comparison] });
+  openComparison();
+});
+$("recommendation-button").addEventListener("click", () => {
+  if (recommendation) openDetails(recommendation.plan.id, "recommendation");
+});
+dialog.addEventListener("close", () => {
+  dialogView = "";
+  $("cards").querySelectorAll("[data-plan]").forEach(card => observer.observe(card));
+  if (detail) detail = null;
+  if (document.activeElement === document.body && !$("compare-button").disabled) $("compare-button").focus();
+});
+window.addEventListener("scroll", () => {
+  lastIntentAt = performance.now();
+  for (const [card, exposure] of exposures) scheduleDwell(card, exposure);
+}, { passive: true });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    observer.disconnect();
+    for (const card of exposures.keys()) endExposure(card);
+  } else if (!dialog.open) $("cards").querySelectorAll("[data-plan]").forEach(card => observer.observe(card));
+});
+$("reset").addEventListener("click", () => {
+  for (const card of exposures.keys()) endExposure(card);
+  events.length = 0;
+  sessionId = makeSessionId();
+  lastIntentAt = 0;
+  recommendation = null;
+  comparison.clear();
+  provider = "";
+  $("providers").querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(!button.dataset.provider)));
+  $("budget").value = "";
+  $("sort").value = "price";
+  renderCatalog();
+  $("status").textContent = "بدأت جلسة جديدة.";
+  window.scrollTo(0, 0);
+});
+renderCatalog();
+</script>
+</body>
+</html>
