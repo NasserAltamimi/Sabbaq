@@ -1,0 +1,36 @@
+{
+  "plan_opened": {
+    "plan": 1
+  },
+  "plan_detail_opened": {
+    "sections": {
+      "international": {
+        "دولي": 2
+      },
+      "data": {
+        "بيانات_عالية": 1
+      },
+      "calls": {
+        "مكالمات_محلية": 1
+      },
+      "social": {
+        "سوشل": 2
+      },
+      "price": {
+        "ميزانية_محدودة": 1
+      }
+    }
+  },
+  "compare_added": {
+    "plan": 2
+  },
+  "plan_saved": {
+    "plan": 2
+  },
+  "checkout_started": {
+    "plan": 3
+  },
+  "purchase_clicked": {
+    "plan": 5
+  }
+}
