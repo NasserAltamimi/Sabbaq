@@ -1,12 +1,12 @@
-import model from "../../data/xgboost-ranker.json";
-import type { Plan, Ranking, TrackedEvent } from "./types";
+import model from "../../data/xgboost-ranker.json" with { type: "json" };
+                                                           
 
-type Tree = [number[], number[], number[], number[], number[]];
-const trees = model.trees as Tree[];
+                                                               
+const trees = model.trees          ;
 
 // rank:ndcg uses the untransformed margin. XGBoost's numeric splits and
 // accumulation are float32, including each leaf contribution.
-export function predictMargin(features: number[]) {
+export function predictMargin(features          ) {
   let score = Math.fround(model.baseScore);
   for (const [left, right, feature, value, missingLeft] of trees) {
     let node = 0;
@@ -24,29 +24,29 @@ export const behavioralEvents = new Set([
   "plan_card_dwell", "plan_card_revisited", "plan_opened", "plan_dwell", "compare_added",
 ]);
 
-type Engagement = {
-  plan: Plan;
-  dwell: Map<string, number>;
-  opened: number;
-  compared: number;
-  returned: number;
-  lastSeq: number;
-  time: number;
-};
+                   
+             
+                             
+                 
+                   
+                   
+                  
+               
+  
 
-export type PriceInterest = { center: number; low: number; high: number; plans: number };
+                                                                                         
 
-function weightedMedian(values: { value: number; weight: number }[]) {
+function weightedMedian(values                                     ) {
   const half = values.reduce((sum, point) => sum + point.weight, 0) / 2;
   let weight = 0;
-  return values.sort((a, b) => a.value - b.value).find(point => (weight += point.weight) >= half)!.value;
+  return values.sort((a, b) => a.value - b.value).find(point => (weight += point.weight) >= half) .value;
 }
 
 const number = new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 1 });
 
-export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: Plan[]) {
+export function rankBehavior(events                , catalog        , eligible        ) {
   const plans = new Map(catalog.map(plan => [plan.id, plan]));
-  const byPlan = new Map<string, Engagement>();
+  const byPlan = new Map                    ();
   let count = 0;
   for (const event of events) {
     if (!behavioralEvents.has(event.type)) continue;
@@ -57,7 +57,7 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
     const isDwell = event.type === "plan_card_dwell" || event.type === "plan_dwell";
     if (isDwell && seconds < 1.4) continue;
     const entry = byPlan.get(id) ?? {
-      plan, opened: 0, compared: 0, returned: 0, dwell: new Map<string, number>(), lastSeq: 0, time: 0,
+      plan, opened: 0, compared: 0, returned: 0, dwell: new Map                (), lastSeq: 0, time: 0,
     };
     if (isDwell) {
       const exposure = String(event.payload.exposure_id ?? event.seq);
@@ -88,7 +88,7 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
   const band = Math.max(10, center * 0.14);
   const priceInterest = { center, low: Math.max(0, Math.round(center - band)), high: Math.round(center + band), plans: recent.length };
   const totalWeight = weights.reduce((sum, point) => sum + point.weight, 0);
-  const ranking: Ranking[] = eligible.map(plan => {
+  const ranking            = eligible.map(plan => {
     const point = weights.find(({ entry }) => entry.plan.id === plan.id);
     const entry = point?.entry;
     const decay = point?.decay ?? 0;
@@ -104,7 +104,7 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
       operatorShare, distance, Math.abs(Math.log1p(plan.gb) - dataCenter), Math.min(12, count),
     ];
     const score = predictMargin(features);
-    const reasons: string[] = [];
+    const reasons           = [];
     if (entry?.compared) reasons.push("أضفتها للمقارنة في هالجلسة");
     if (entry?.opened) reasons.push("فتحت تفاصيل الباقة");
     if (entry?.returned) reasons.push("رجعت لبطاقتها وتوقفت عندها");

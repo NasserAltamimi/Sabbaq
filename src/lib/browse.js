@@ -1,20 +1,20 @@
-import type { Payload } from "./persona/types";
+                                               
 
 export function observePlanCards(
-  root: HTMLElement,
-  visited: Set<string>,
-  emit: (type: string, payload: Payload) => void,
+  root             ,
+  visited             ,
+  emit                                          ,
 ) {
-  const visible = new Map<HTMLElement, { id: string; position: number; started: number; exposure: string; qualified: boolean }>();
-  let focused: HTMLElement | undefined;
-  let timers: number[] = [];
+  const visible = new Map                                                                                                      ();
+  let focused                         ;
+  let timers           = [];
   let scrolled = false;
   let frame = 0;
 
   function focusedCard() {
     const viewport = root.getBoundingClientRect();
     const center = (viewport.top + viewport.bottom) / 2;
-    let best: HTMLElement | undefined;
+    let best                         ;
     let nearest = viewport.height * 0.31;
     for (const card of visible.keys()) {
       const box = card.getBoundingClientRect();
@@ -36,7 +36,7 @@ export function observePlanCards(
     timers = [];
     focused = candidate;
     if (!candidate) return;
-    const entry = visible.get(candidate)!;
+    const entry = visible.get(candidate) ;
     const started = performance.now();
     const context = { plan_id: entry.id, list_position: entry.position, exposure_id: entry.exposure };
     for (const delay of [1500, 4000]) {
@@ -54,7 +54,7 @@ export function observePlanCards(
 
   const schedule = () => { if (!frame) frame = requestAnimationFrame(updateFocus); };
   const onScroll = () => { scrolled = true; schedule(); };
-  function endExposure(card: HTMLElement) {
+  function endExposure(card             ) {
     const entry = visible.get(card);
     if (!entry) return;
     visible.delete(card);
@@ -68,12 +68,12 @@ export function observePlanCards(
 
   const observer = new IntersectionObserver(entries => {
     for (const observation of entries) {
-      const card = observation.target as HTMLElement;
+      const card = observation.target               ;
       if (observation.intersectionRatio < 0.65) {
         endExposure(card);
       } else if (!visible.has(card)) {
         const entry = {
-          id: card.dataset.value!, position: Number(card.dataset.pos),
+          id: card.dataset.value , position: Number(card.dataset.pos),
           started: performance.now(), exposure: crypto.randomUUID(), qualified: false,
         };
         visible.set(card, entry);
@@ -83,7 +83,7 @@ export function observePlanCards(
     schedule();
   }, { root, threshold: 0.65 });
 
-  root.querySelectorAll<HTMLElement>(".plan").forEach(card => observer.observe(card));
+  root.querySelectorAll             (".plan").forEach(card => observer.observe(card));
   root.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("visibilitychange", schedule);
   return () => {

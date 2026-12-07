@@ -1,26 +1,26 @@
-import questionData from "../../data/questions.json";
-import eventData from "../../data/event-weights.json";
-import { rankBehavior } from "./behavior";
+import questionData from "../../data/questions.json" with { type: "json" };
+import eventData from "../../data/event-weights.json" with { type: "json" };
+import { rankBehavior } from "./behavior.js";
 import {
   readable,
-  type Answer,
-  type Excluded,
-  type Impact,
-  type Persona,
-  type Plan,
-  type Question,
-  type SessionScore,
-  type TrackedEvent,
-} from "./types";
+              
+                
+              
+               
+            
+                
+                    
+                    
+} from "./types.js";
 
-const questions = questionData as Question[];
-type Rule = { plan?: number; sections?: Record<string, Record<string, number>> };
-const weights: Record<string, Rule> = eventData;
+const questions = questionData              ;
+                                                                                 
+const weights                       = eventData;
 
 const usageTraits = new Set(["سوشل", "بيانات_عالية", "بيانات_متوسطة", "دولي", "مكالمات_محلية"]);
 
 // سبب كل صفة بلغة العميل، يطلع جنب الترشيح.
-const traitReason: Record<string, string> = {
+const traitReason                         = {
   سوشل: "سوشل بلا حدود أو بيانات تكفي التواصل",
   بيانات_عالية: "بيانات كثيرة للبث والألعاب",
   بيانات_متوسطة: "بيانات تكفي استخدامك اليومي",
@@ -34,10 +34,10 @@ const traitReason: Record<string, string> = {
   يشتري_لغيره: "مناسبة لشخص تشتريها له",
 };
 
-function personaOf(traits: Record<string, number>, answers: Answer[], signals: number): Persona {
-  const t = (k: string) => traits[k] ?? 0;
+function personaOf(traits                        , answers          , signals        )          {
+  const t = (k        ) => traits[k] ?? 0;
   const confidence = Math.min(100, answers.length * 18 + signals * 4);
-  const pick = (title: string, description: string): Persona => ({ title, description, confidence });
+  const pick = (title        , description        )          => ({ title, description, confidence });
   if (!answers.length && !signals)
     return pick("زائر جديد", "ما نعرف عنه شي للحين. كل جواب أو ضغطة توضّح الصورة.");
   if (t("رقابة_أبوية") > 0)
@@ -56,12 +56,12 @@ function personaOf(traits: Record<string, number>, answers: Answer[], signals: n
   return pick("مستخدم يومي", "استخدام متوازن بين المكالمات والنت.");
 }
 
-export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog: Plan[]): SessionScore {
-  const traits: Record<string, number> = {};
-  const source: Record<string, string> = {};
-  const explanations: string[] = [];
-  const impacts: Impact[] = [];
-  const add = (key: string, value: number, deltas?: Record<string, number>) => {
+export function scoreSession(answers          , events                , catalog        )               {
+  const traits                         = {};
+  const source                         = {};
+  const explanations           = [];
+  const impacts           = [];
+  const add = (key        , value        , deltas                         ) => {
     traits[key] = Math.round(((traits[key] ?? 0) + value) * 100) / 100;
     if (deltas) deltas[key] = Math.round(((deltas[key] ?? 0) + value) * 100) / 100;
   };
@@ -78,7 +78,7 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
   }
 
   // الضغطات: كل فعل يُحسب مرة وحدة لكل باقة وقسم، عشان التكرار ما يضخّم الوزن.
-  const seen = new Set<string>();
+  const seen = new Set        ();
   let signals = 0;
   for (const e of events) {
     const rule = weights[e.type];
@@ -88,7 +88,7 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
     const key = [e.type, plan.id, section].join("/");
     if (seen.has(key)) continue;
     seen.add(key);
-    const deltas: Record<string, number> = {};
+    const deltas                         = {};
     // الضغطة تكشف اهتمام بالاستخدام، مو هوية العميل: فتح باقة أطفال ما يعني إنه أب.
     if (rule.plan)
       for (const [k, v] of Object.entries(plan.traits))
@@ -101,7 +101,7 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
     }
   }
 
-  const excluded: Excluded[] = [];
+  const excluded             = [];
   const eligible = catalog.filter((p) => {
     if (p.audience === "visitor") {
       excluded.push({ planId: p.id, reason: "باقات الزوار" });
@@ -130,7 +130,7 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
     .sort(
       (a, b) =>
         b.score - a.score ||
-        catalog.find((p) => p.id === a.planId)!.price - catalog.find((p) => p.id === b.planId)!.price,
+        catalog.find((p) => p.id === a.planId) .price - catalog.find((p) => p.id === b.planId) .price,
     );
 
   const learned = rankBehavior(events, catalog, eligible);
@@ -140,6 +140,6 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
     persona: learned && !answers.length
       ? { ...persona, title: "اهتمام يتشكّل من تصفّحك", description: "ترتيب الباقات يتحدّث مع الإشارات الجديدة في هالجلسة." }
       : persona,
-    ...(learned ? { priceInterest: learned.priceInterest, rankingSource: "xgboost" as const } : {}),
+    ...(learned ? { priceInterest: learned.priceInterest, rankingSource: "xgboost"          } : {}),
   };
 }

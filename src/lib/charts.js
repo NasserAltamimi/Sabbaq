@@ -1,22 +1,22 @@
 // رسوم لوحة الحكّام: SVG خام بدون مكتبات، وكل عنصر له data-tip للتلميح عند التمرير.
-import type { Answer, Question } from "./persona/types";
+                                                        
 
-const ar = (x: number) => x.toLocaleString("ar-SA", { maximumFractionDigits: 1 });
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const ar = (x        ) => x.toLocaleString("ar-SA", { maximumFractionDigits: 1 });
+const esc = (s        ) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 /* ---------- شجرة الأجوبة ---------- */
 
-export function answerTree(questions: Question[], answers: Answer[], currentId: string | null): string {
-  const Q = (id: string) => questions.find((q) => q.id === id)!;
+export function answerTree(questions            , answers          , currentId               )         {
+  const Q = (id        ) => questions.find((q) => q.id === id) ;
   const W = 640;
   const rowH = 132;
-  const levels: { q: Question; chosen?: string }[] = [];
-  let q: Question | undefined = questions[0];
+  const levels                                     = [];
+  let q                       = questions[0];
   while (q) {
-    const a = answers.find((x) => x.question_id === q!.id);
+    const a = answers.find((x) => x.question_id === q .id);
     levels.push({ q, chosen: a?.option_id });
     if (!a) break;
-    const next: string | null | undefined = q.options.find((o) => o.id === a.option_id)?.next;
+    const next                            = q.options.find((o) => o.id === a.option_id)?.next;
     q = next ? Q(next) : undefined;
   }
   const H = levels.length * rowH + 20;
@@ -53,7 +53,7 @@ export function answerTree(questions: Question[], answers: Answer[], currentId: 
 
 /* ---------- رادار ملف الاستخدام ---------- */
 
-export const radarAxes: { label: string; keys: string[] }[] = [
+export const radarAxes                                      = [
   { label: "سوشل", keys: ["سوشل"] },
   { label: "بيانات", keys: ["بيانات_عالية", "بيانات_متوسطة"] },
   { label: "دولي", keys: ["دولي"] },
@@ -62,13 +62,13 @@ export const radarAxes: { label: string; keys: string[] }[] = [
   { label: "لغيره", keys: ["يشتري_لغيره", "رقابة_أبوية"] },
 ];
 
-export function radar(traits: Record<string, number>): string {
+export function radar(traits                        )         {
   const S = 300;
   const c = S / 2;
   const R = 104;
   const vals = radarAxes.map((a) => a.keys.reduce((s, k) => s + Math.max(0, traits[k] ?? 0), 0));
   const max = Math.max(6, ...vals);
-  const pt = (i: number, r: number) => {
+  const pt = (i        , r        ) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / radarAxes.length;
     return [c + r * Math.cos(ang), c + r * Math.sin(ang)];
   };
@@ -97,7 +97,7 @@ export function radar(traits: Record<string, number>): string {
 
 /* ---------- أعمدة نسبة التطابق ---------- */
 
-export function matchBars(rows: { name: string; operator: string; match: number }[]): string {
+export function matchBars(rows                                                     )         {
   if (!rows.length) return '<p class="empty">ما فيه باقات مؤهلة.</p>';
   return `<div class="hbars">${rows
     .map(
@@ -111,13 +111,13 @@ export function matchBars(rows: { name: string; operator: string; match: number 
 
 /* ---------- خط وضوح الصورة عبر الجلسة ---------- */
 
-export function confidenceLine(points: { step: number; value: number; label: string }[]): string {
+export function confidenceLine(points                                                  )         {
   const W = 360;
   const H = 150;
   const pad = { l: 30, r: 10, t: 12, b: 22 };
   if (points.length < 2) return '<p class="empty">يتكوّن الخط مع أول جوابين.</p>';
-  const xs = (i: number) => pad.l + (i * (W - pad.l - pad.r)) / (points.length - 1);
-  const ys = (v: number) => pad.t + (1 - v / 100) * (H - pad.t - pad.b);
+  const xs = (i        ) => pad.l + (i * (W - pad.l - pad.r)) / (points.length - 1);
+  const ys = (v        ) => pad.t + (1 - v / 100) * (H - pad.t - pad.b);
   const d = points.map((p, i) => (i ? "L" : "M") + xs(i) + "," + ys(p.value)).join(" ");
   const area = d + ` L${xs(points.length - 1)},${ys(0)} L${xs(0)},${ys(0)} Z`;
   let grid = "";
@@ -130,13 +130,13 @@ export function confidenceLine(points: { step: number; value: number; label: str
         `<g class="col" data-tip="${esc("خطوة " + ar(i + 1) + ": " + p.label + " — وضوح " + ar(p.value) + "٪")}"><rect x="${xs(i) - colW / 2}" y="${pad.t}" width="${colW}" height="${H - pad.t - pad.b}"/><line x1="${xs(i)}" x2="${xs(i)}" y1="${pad.t}" y2="${H - pad.b}"/><circle cx="${xs(i)}" cy="${ys(p.value)}" r="4"/></g>`,
     )
     .join("");
-  const last = points.at(-1)!;
+  const last = points.at(-1) ;
   return `<svg class="linechart" viewBox="0 0 ${W} ${H}" role="img" aria-label="وضوح الصورة عبر الجلسة">${grid}<path class="area" d="${area}"/><path class="ln" d="${d}"/><circle class="end" cx="${xs(points.length - 1)}" cy="${ys(last.value)}" r="4.5"/>${hits}</svg>`;
 }
 
 /* ---------- اهتمام العميل بكل مشغّل ---------- */
 
-export function operatorInterest(counts: [string, number][]): string {
+export function operatorInterest(counts                    )         {
   if (!counts.length) return '<p class="empty">يظهر لما يفتح العميل باقات.</p>';
   const max = Math.max(...counts.map((c) => c[1]));
   return `<div class="vbars">${counts

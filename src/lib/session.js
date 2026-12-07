@@ -1,15 +1,15 @@
-import type { Answer, Payload, TrackedEvent } from "./persona/types";
+                                                                     
 export function createSession() {
   const session_id = crypto.randomUUID();
   const started = Date.now();
-  const events: TrackedEvent[] = [];
-  let answers: Answer[] = [];
+  const events                 = [];
+  let answers           = [];
   let ended = false;
   let storageAvailable = true;
   function snapshot() {
     return { session_id, answers, events };
   }
-  function track(type: string, screen: string, payload: Payload = {}) {
+  function track(type        , screen        , payload          = {}) {
     if (ended) return;
     const entry = {
       session_id,
@@ -28,7 +28,7 @@ export function createSession() {
     } catch {
       storageAvailable = false;
     }
-    if (import.meta.env.VITE_SEND_EVENTS === "true")
+    if (undefined === "true")
       void fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -36,7 +36,7 @@ export function createSession() {
         keepalive: true,
       }).catch(() => {});
   }
-  function end(screen: string) {
+  function end(screen        ) {
     track("session_end", screen, {
       seconds: Math.round((Date.now() - started) / 1000),
     });
@@ -60,7 +60,7 @@ export function createSession() {
     track,
     end,
     download,
-    setAnswers: (a: Answer[]) => {
+    setAnswers: (a          ) => {
       answers = a;
     },
     get storageAvailable() {

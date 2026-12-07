@@ -1,23 +1,22 @@
-import "./style.css";
-import tree from "./data/questions.json";
-import inventory from "./data/catalog.json";
-import { scoreSession } from "./lib/persona/engine";
-import { behavioralEvents } from "./lib/persona/behavior";
-import { observePlanCards } from "./lib/browse";
-import { createSession } from "./lib/session";
-import { answerTree, radar, matchBars, confidenceLine, operatorInterest } from "./lib/charts";
-import { readable, type Plan, type Question, type Answer, type Payload, type SessionScore } from "./lib/persona/types";
+import tree from "./data/questions.json" with { type: "json" };
+import inventory from "./data/catalog.json" with { type: "json" };
+import { scoreSession } from "./lib/persona/engine.js";
+import { behavioralEvents } from "./lib/persona/behavior.js";
+import { observePlanCards } from "./lib/browse.js";
+import { createSession } from "./lib/session.js";
+import { answerTree, radar, matchBars, confidenceLine, operatorInterest } from "./lib/charts.js";
+import { readable,                                                                        } from "./lib/persona/types.js";
 
-const questions = tree as Question[];
-const catalog = inventory as unknown as Plan[];
-const Q = (id: string) => questions.find((q) => q.id === id)!;
-const P = (id: string) => catalog.find((p) => p.id === id)!;
-const n = (x: number) => x.toLocaleString("ar-SA", { maximumFractionDigits: 1 });
-const el = (id: string) => document.getElementById(id)!;
-const btn = (action: string, label: string, value = "", cls = "", extra = "") =>
+const questions = tree              ;
+const catalog = inventory                     ;
+const Q = (id        ) => questions.find((q) => q.id === id) ;
+const P = (id        ) => catalog.find((p) => p.id === id) ;
+const n = (x        ) => x.toLocaleString("ar-SA", { maximumFractionDigits: 1 });
+const el = (id        ) => document.getElementById(id) ;
+const btn = (action        , label        , value = "", cls = "", extra = "") =>
   `<button class="${cls}" data-action="${action}" data-value="${value}" ${extra}>${label}</button>`;
 
-const operatorColor: Record<string, string> = {
+const operatorColor                         = {
   stc: "#4f008c",
   موبايلي: "#0a6ebd",
   زين: "#1a1a1a",
@@ -26,14 +25,14 @@ const operatorColor: Record<string, string> = {
   ليبارا: "#0072bc",
   "ريد بُل": "#db0a40",
 };
-const sections: Record<string, string> = {
+const sections                         = {
   data: "البيانات",
   calls: "المكالمات",
   international: "الدولي",
   social: "السوشل",
   price: "السعر والشروط",
 };
-const eventLabel: Record<string, string> = {
+const eventLabel                         = {
   session_start: "بدأت الجلسة",
   question_shown: "ظهر سؤال",
   question_answered: "جاوب",
@@ -67,25 +66,25 @@ const eventLabel: Record<string, string> = {
 const quiet = new Set(["plan_impression", "plan_card_view_ended", "question_shown", "scroll_depth", "session_start"]);
 
 let session = createSession();
-let answers: Answer[] = [];
+let answers           = [];
 let question = questions[0];
 let screen = "questions";
 let entered = 0;
-let result: SessionScore = scoreSession([], [], catalog);
-let previous: string[] = [];
+let result               = scoreSession([], [], catalog);
+let previous           = [];
 let lastChange = "";
-const seenCards = new Set<string>();
+const seenCards = new Set        ();
 let selected = "";
 let position = 0;
 let section = "";
 let why = false;
 let filter = "الكل";
 let sort = "match";
-const compare = new Set<string>();
-const saved = new Set<string>();
-const comparePositions = new Map<string, number>();
-let stopObserving: (() => void) | undefined;
-let depths = new Set<number>();
+const compare = new Set        ();
+const saved = new Set        ();
+const comparePositions = new Map                ();
+let stopObserving                          ;
+let depths = new Set        ();
 let active = true;
 
 const mark = '<span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>';
@@ -124,7 +123,7 @@ el("app").innerHTML = `
 const phone = el("phone");
 const tip = el("tip");
 document.addEventListener("mouseover", (e) => {
-  const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | SVGElement | null;
+  const t = (e.target           ).closest?.("[data-tip]")                                   ;
   if (!t) return (tip.style.opacity = "0"), undefined;
   tip.textContent = t.getAttribute("data-tip");
   tip.style.opacity = "1";
@@ -133,10 +132,11 @@ document.addEventListener("mousemove", (e) => {
   tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14) + "px";
   tip.style.top = e.clientY + 16 + "px";
 });
-let history: { step: number; value: number; label: string }[] = [];
+let history                                                   = [];
 
-function track(type: string, payload: Payload = {}) {
-  session.track(type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen, payload);
+function track(type        , payload          = {}) {
+  const eventScreen = type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen;
+  session.track(type, eventScreen, payload);
   const next = scoreSession(answers, session.events, catalog);
   const old = result.ranking.map((r) => r.planId);
   const topChanged = next.ranking.slice(0, 3).some((r, i) => r.planId !== old[i]);
@@ -171,7 +171,7 @@ function dashboard() {
     <div class="chips">${traits.map(([k, v]) => `<span class="chip">${readable(k)} <b>${n(v)}</b></span>`).join("") || '<span class="muted">الصفات تطلع مع أول جواب.</span>'}</div>`;
 
   const top = result.ranking[0];
-  const kpi = (label: string, value: string, extra = "") => `<div class="kpi"><small>${label}</small><b>${value}</b>${extra}</div>`;
+  const kpi = (label        , value        , extra = "") => `<div class="kpi"><small>${label}</small><b>${value}</b>${extra}</div>`;
   el("kpis").innerHTML =
     kpi("مؤشر النشاط", n(p.confidence) + " من ١٠٠", `<div class="bar"><i style="width:${p.confidence}%"></i></div>`) +
     kpi("التوصية الأولى", top && result.rankingSource ? P(top.planId).name : "—") +
@@ -188,7 +188,7 @@ function dashboard() {
        <div><small>آخر حدث غيّر الترتيب أو النطاق</small><b>${lastChange || "—"}</b></div>
        <span class="model-label">XGBoost · تدريب بالمحاكاة</span>`
     : '<div><small>نطاق السعر المرجّح</small><strong>بانتظار تفاعل</strong></div><span>قف عند باقة أو افتح تفاصيلها لبدء الترشيح.</span>';
-  const interest: Record<string, number> = {};
+  const interest                         = {};
   for (const e of session.events)
     if (["plan_opened", "plan_detail_opened", "plan_saved", "compare_added", "why_opened", "checkout_started"].includes(e.type) && e.payload.plan_id) {
       const op = P(String(e.payload.plan_id)).operator;
@@ -209,7 +209,7 @@ function dashboard() {
           <ul>${r.reasons.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>`;
     })
     .join("");
-  const byReason = result.excluded.reduce<Record<string, number>>((m, e) => ((m[e.reason] = (m[e.reason] ?? 0) + 1), m), {});
+  const byReason = result.excluded.reduce                        ((m, e) => ((m[e.reason] = (m[e.reason] ?? 0) + 1), m), {});
   el("excluded").textContent = result.excluded.length
     ? "استبعدنا: " + Object.entries(byReason).map(([r, c]) => r + " (" + n(c) + ")").join("، ")
     : "";
@@ -234,14 +234,14 @@ function dashboard() {
     .join("");
 }
 
-function answerEffect(qid: string, oid: string) {
+function answerEffect(qid        , oid        ) {
   const t = Q(qid)?.options.find((o) => o.id === oid)?.traits ?? {};
   const parts = Object.entries(t).map(([k, v]) => `<span class="plus">+${n(v)} ${readable(k)}</span>`);
   return parts.join("") || '<span class="none">يحدد الفرع</span>';
 }
 
-function describe(p: Payload) {
-  const out: string[] = [];
+function describe(p         ) {
+  const out           = [];
   if (p.plan_id) out.push(P(String(p.plan_id))?.name ?? "");
   if (p.section) out.push(sections[String(p.section)] ?? "");
   if (p.question_id) {
@@ -258,7 +258,7 @@ function describe(p: Payload) {
 
 /* ---------- المتجر داخل الجوال ---------- */
 
-function render(html: string, tray = "") {
+function render(html        , tray = "") {
   stopObserving?.();
   stopObserving = undefined;
   phone.scrollTop = 0;
@@ -266,7 +266,7 @@ function render(html: string, tray = "") {
   el("tray").innerHTML = tray;
 }
 
-function ask(q: Question) {
+function ask(q          ) {
   screen = "questions";
   question = q;
   entered = Date.now();
@@ -280,7 +280,7 @@ function ask(q: Question) {
   track("question_shown", { question_id: q.id });
 }
 
-function planCard(id: string, pos: number) {
+function planCard(id        , pos        ) {
   const p = P(id);
   const r = result.ranking.find((x) => x.planId === id);
   return `<button class="plan" data-action="open" data-value="${id}" data-pos="${pos}" style="--c:${operatorColor[p.operator] ?? "#444"}">
@@ -321,7 +321,7 @@ function trayHtml() {
 
 const meta = () => ({ plan_id: selected, list_position: position });
 
-function field(p: Plan, s: string) {
+function field(p      , s        ) {
   return { data: n(p.gb) + " جيجابايت لمدة " + n(p.days) + " يوم", calls: p.calls, international: p.international, social: p.social, price: n(p.price) + " ريال" + (p.note ? " · " + p.note : "") }[s];
 }
 
@@ -354,7 +354,7 @@ function compareView() {
   screen = "compare";
   const ids = [...compare];
   track("compare_viewed", { plan_ids: ids, list_positions: ids.map((id) => String(comparePositions.get(id) ?? 0)) });
-  const rows: [string, (p: Plan) => string][] = [
+  const rows                                  = [
     ["السعر", (p) => n(p.price) + " ريال"],
     ["البيانات", (p) => n(p.gb) + " جيجا"],
     ["المدة", (p) => n(p.days) + " يوم"],
@@ -387,7 +387,7 @@ function end() {
 }
 
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-action]");
+  const t = (e.target               ).closest             ("[data-action]");
   if (!t) return;
   const a = t.dataset.action;
   const v = t.dataset.value ?? "";
@@ -397,14 +397,14 @@ document.addEventListener("click", (e) => {
     track("questions_restarted");
     ask(questions[0]);
   } else if (a === "answer") {
-    const o = question.options.find((x) => x.id === v)!;
+    const o = question.options.find((x) => x.id === v) ;
     answers = [...answers, { question_id: question.id, option_id: v }];
     session.setAnswers(answers);
     track("question_answered", { question_id: question.id, option_id: v, seconds: Math.round((Date.now() - entered) / 100) / 10 });
     if (o.next) ask(Q(o.next));
     else list();
   } else if (a === "backq") {
-    const last = answers.at(-1)!;
+    const last = answers.at(-1) ;
     answers = answers.slice(0, -1);
     session.setAnswers(answers);
     track("question_back", { question_id: last.question_id });
