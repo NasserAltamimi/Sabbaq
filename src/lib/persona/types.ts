@@ -54,5 +54,7 @@ export type SessionScore = {
   impacts: Impact[];
   persona: Persona;
   explanations: string[];
+  priceInterest?: { center: number; low: number; high: number; plans: number };
+  rankingSource?: "xgboost";
 };
 export const readable = (key: string) => key.replaceAll("_", " ");
