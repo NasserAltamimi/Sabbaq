@@ -1,0 +1,340 @@
+[
+  {
+    "id": "q1_age",
+    "text": "كم عمرك؟",
+    "options": [
+      {
+        "id": "u25",
+        "label": "أقل من ٢٥",
+        "traits": {},
+        "next": "q2_student"
+      },
+      {
+        "id": "25_39",
+        "label": "من ٢٥ إلى ٣٩",
+        "traits": {},
+        "next": "q2_for_whom"
+      },
+      {
+        "id": "40p",
+        "label": "٤٠ وفوق",
+        "traits": {},
+        "next": "q2_family"
+      }
+    ]
+  },
+  {
+    "id": "q2_student",
+    "text": "تدرس حاليًا؟",
+    "options": [
+      {
+        "id": "student",
+        "label": "إيه، طالب",
+        "traits": {
+          "طالب": 3,
+          "ميزانية_محدودة": 2
+        },
+        "next": "q3_use"
+      },
+      {
+        "id": "work",
+        "label": "لا، أشتغل",
+        "traits": {
+          "موظف": 2
+        },
+        "next": "q3_use"
+      }
+    ]
+  },
+  {
+    "id": "q3_use",
+    "text": "وش أكثر شي تستخدم فيه النت؟",
+    "options": [
+      {
+        "id": "social",
+        "label": "سوشل ميديا",
+        "traits": {
+          "سوشل": 3
+        },
+        "next": "q4_budget"
+      },
+      {
+        "id": "stream",
+        "label": "ألعاب وبث",
+        "traits": {
+          "بيانات_عالية": 3
+        },
+        "next": "q4_budget"
+      },
+      {
+        "id": "study",
+        "label": "دراسة وتصفح",
+        "traits": {
+          "بيانات_متوسطة": 2
+        },
+        "next": "q4_budget"
+      }
+    ]
+  },
+  {
+    "id": "q4_budget",
+    "text": "كم ميزانيتك بالشهر؟",
+    "options": [
+      {
+        "id": "low",
+        "label": "أقل من ٥٠",
+        "traits": {
+          "ميزانية_محدودة": 4
+        },
+        "next": null
+      },
+      {
+        "id": "mid",
+        "label": "٥٠–١٠٠",
+        "traits": {
+          "ميزانية_متوسطة": 4
+        },
+        "next": null
+      },
+      {
+        "id": "high",
+        "label": "أكثر من ١٠٠",
+        "traits": {
+          "ميزانية_مرنة": 3
+        },
+        "next": null
+      }
+    ]
+  },
+  {
+    "id": "q2_for_whom",
+    "text": "الشريحة لك أو لشخص ثاني؟",
+    "options": [
+      {
+        "id": "self",
+        "label": "لي",
+        "traits": {
+          "شخصي": 2
+        },
+        "next": "q3_priority"
+      },
+      {
+        "id": "other",
+        "label": "لشخص ثاني",
+        "traits": {
+          "يشتري_لغيره": 3
+        },
+        "next": "q3_recipient"
+      }
+    ]
+  },
+  {
+    "id": "q3_priority",
+    "text": "وش أهم شي عندك؟",
+    "options": [
+      {
+        "id": "data",
+        "label": "بيانات كثيرة",
+        "traits": {
+          "بيانات_عالية": 3
+        },
+        "next": "q4_abroad"
+      },
+      {
+        "id": "intl",
+        "label": "مكالمات دولية",
+        "traits": {
+          "دولي": 3
+        },
+        "next": "q4_abroad"
+      },
+      {
+        "id": "cost",
+        "label": "أرخص سعر",
+        "traits": {
+          "ميزانية_محدودة": 3
+        },
+        "next": "q4_abroad"
+      }
+    ]
+  },
+  {
+    "id": "q4_abroad",
+    "text": "تتصل على أهلك برا من رقمك، أو واتساب؟",
+    "options": [
+      {
+        "id": "phone",
+        "label": "من رقمي",
+        "traits": {
+          "دولي": 2
+        },
+        "next": null
+      },
+      {
+        "id": "app",
+        "label": "واتساب",
+        "traits": {
+          "بيانات_متوسطة": 2
+        },
+        "next": null
+      }
+    ]
+  },
+  {
+    "id": "q3_recipient",
+    "text": "لمين الشريحة؟",
+    "options": [
+      {
+        "id": "wife",
+        "label": "زوجة",
+        "traits": {},
+        "next": "q4_recipient_use"
+      },
+      {
+        "id": "child",
+        "label": "ولد أو بنت",
+        "traits": {
+          "بيانات_متوسطة": 1
+        },
+        "next": "q4_recipient_use"
+      },
+      {
+        "id": "worker",
+        "label": "عامل منزلي",
+        "traits": {
+          "دولي": 2,
+          "ميزانية_محدودة": 2
+        },
+        "next": "q4_recipient_use"
+      }
+    ]
+  },
+  {
+    "id": "q4_recipient_use",
+    "text": "وش بيستخدمها فيه أكثر؟",
+    "options": [
+      {
+        "id": "voice",
+        "label": "مكالمات",
+        "traits": {
+          "مكالمات_محلية": 3
+        },
+        "next": null
+      },
+      {
+        "id": "data",
+        "label": "نت",
+        "traits": {
+          "بيانات_عالية": 3
+        },
+        "next": null
+      },
+      {
+        "id": "both",
+        "label": "الاثنين",
+        "traits": {
+          "مكالمات_محلية": 2,
+          "بيانات_متوسطة": 2
+        },
+        "next": null
+      }
+    ]
+  },
+  {
+    "id": "q2_family",
+    "text": "الشريحة لك أو لأحد من عائلتك؟",
+    "options": [
+      {
+        "id": "self",
+        "label": "لي",
+        "traits": {
+          "شخصي": 2
+        },
+        "next": "q3_self"
+      },
+      {
+        "id": "family",
+        "label": "لأحد من عائلتي",
+        "traits": {
+          "أب_أو_أم": 3,
+          "يشتري_لغيره": 3
+        },
+        "next": "q3_family_age"
+      }
+    ]
+  },
+  {
+    "id": "q3_self",
+    "text": "وش أهم شي عندك؟",
+    "options": [
+      {
+        "id": "voice",
+        "label": "مكالمات محلية",
+        "traits": {
+          "مكالمات_محلية": 3
+        },
+        "next": "q4_budget"
+      },
+      {
+        "id": "data",
+        "label": "بيانات",
+        "traits": {
+          "بيانات_عالية": 3
+        },
+        "next": "q4_budget"
+      },
+      {
+        "id": "intl",
+        "label": "دولي",
+        "traits": {
+          "دولي": 3
+        },
+        "next": "q4_budget"
+      }
+    ]
+  },
+  {
+    "id": "q3_family_age",
+    "text": "كم عمره؟",
+    "options": [
+      {
+        "id": "kid",
+        "label": "أقل من ١٢",
+        "traits": {},
+        "next": "q4_control"
+      },
+      {
+        "id": "teen",
+        "label": "١٢–١٧",
+        "traits": {},
+        "next": "q4_control"
+      },
+      {
+        "id": "adult",
+        "label": "١٨ وفوق",
+        "traits": {},
+        "next": "q4_control"
+      }
+    ]
+  },
+  {
+    "id": "q4_control",
+    "text": "تبي تتحكم في استخدامه؟",
+    "options": [
+      {
+        "id": "yes",
+        "label": "إيه",
+        "traits": {
+          "رقابة_أبوية": 3
+        },
+        "next": null
+      },
+      {
+        "id": "no",
+        "label": "لا",
+        "traits": {},
+        "next": null
+      }
+    ]
+  }
+]

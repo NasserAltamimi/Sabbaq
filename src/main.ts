@@ -1,0 +1,490 @@
+import "./style.css";
+import tree from "./data/questions.json";
+import inventory from "./data/catalog.json";
+import { scoreSession } from "./lib/persona/engine";
+import { createSession } from "./lib/session";
+import { answerTree, radar, matchBars, confidenceLine, operatorInterest } from "./lib/charts";
+import { readable, type Plan, type Question, type Answer, type Payload, type SessionScore } from "./lib/persona/types";
+
+const questions = tree as Question[];
+const catalog = inventory as unknown as Plan[];
+const Q = (id: string) => questions.find((q) => q.id === id)!;
+const P = (id: string) => catalog.find((p) => p.id === id)!;
+const n = (x: number) => x.toLocaleString("ar-SA", { maximumFractionDigits: 1 });
+const el = (id: string) => document.getElementById(id)!;
+const btn = (action: string, label: string, value = "", cls = "", extra = "") =>
+  `<button class="${cls}" data-action="${action}" data-value="${value}" ${extra}>${label}</button>`;
+
+const operatorColor: Record<string, string> = {
+  stc: "#4f008c",
+  موبايلي: "#0a6ebd",
+  زين: "#1a1a1a",
+  سلام: "#00a19a",
+  فيرجن: "#e10a0a",
+  ليبارا: "#0072bc",
+  "ريد بُل": "#db0a40",
+};
+const sections: Record<string, string> = {
+  data: "البيانات",
+  calls: "المكالمات",
+  international: "الدولي",
+  social: "السوشل",
+  price: "السعر والشروط",
+};
+const eventLabel: Record<string, string> = {
+  session_start: "بدأت الجلسة",
+  question_shown: "ظهر سؤال",
+  question_answered: "جاوب",
+  question_back: "رجع لسؤال",
+  questions_skipped: "تخطّى الأسئلة",
+  plan_list_viewed: "فتح قائمة الباقات",
+  plan_impression: "شاف بطاقة",
+  plan_opened: "فتح باقة",
+  plan_detail_opened: "فتح قسم",
+  plan_dwell: "قرأ الباقة",
+  compare_added: "أضاف للمقارنة",
+  compare_viewed: "فتح المقارنة",
+  plan_saved: "حفظ باقة",
+  filter_applied: "صفّى بالمشغّل",
+  sort_changed: "غيّر الترتيب",
+  scroll_depth: "نزل في القائمة",
+  why_opened: "سأل ليش تناسبه",
+  checkout_started: "بدأ الشراء",
+  purchase_clicked: "اشترى (تجريبي)",
+  session_end: "انتهت الجلسة",
+  section_closed: "قفل قسم",
+  store_back: "رجع للباقات",
+  source_opened: "فتح مصدر السعر",
+  session_exported: "صدّر الجلسة",
+};
+// أحداث كثيرة التكرار نخفيها من السجل المعروض، وتبقى في الملف المصدَّر.
+const quiet = new Set(["plan_impression", "question_shown", "scroll_depth", "session_start"]);
+
+let session = createSession();
+let answers: Answer[] = [];
+let question = questions[0];
+let screen = "questions";
+let entered = 0;
+let result: SessionScore = scoreSession([], [], catalog);
+let previous: string[] = [];
+let selected = "";
+let position = 0;
+let section = "";
+let why = false;
+let filter = "الكل";
+let sort = "match";
+const compare = new Set<string>();
+const saved = new Set<string>();
+const comparePositions = new Map<string, number>();
+let observer: IntersectionObserver | undefined;
+let depths = new Set<number>();
+let epoch = 0;
+let active = true;
+
+const mark = '<span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>';
+el("app").innerHTML = `
+<header>
+  <div class="brand">${mark}<b>سبّاق</b><span>مختبر التوصيات</span></div>
+  <div class="actions">${btn("export", "تصدير الجلسة")}${btn("reset", "جلسة جديدة", "", "light")}</div>
+</header>
+<main>
+  <aside class="device" dir="rtl" aria-label="متجر موج">
+    <div class="notch"></div>
+    <div class="statusbar"><span>٩:٤١</span><span>موج</span></div>
+    <div id="phone"></div>
+    <div id="tray"></div>
+  </aside>
+  <article dir="rtl" aria-label="لوحة الحكّام">
+    <section id="persona" class="persona"></section>
+    <div id="kpis" class="kpis"></div>
+    <div class="grid g-tree">
+      <section class="card"><h2>شجرة الأجوبة<small>مرّر على أي جواب يطلع لك وش يضيف</small></h2><div id="tree"></div></section>
+      <section class="card"><h2>ملف الاستخدام<small>نقاط كل محور</small></h2><div id="radar"></div></section>
+    </div>
+    <div class="grid g-rank">
+      <section class="card"><h2>أفضل ثلاث باقات</h2><div id="ranking"></div><p id="excluded" class="muted"></p></section>
+      <section class="card"><h2>نسبة التطابق لكل الباقات المؤهلة</h2><div id="bars"></div></section>
+    </div>
+    <div class="grid g-two">
+      <section class="card"><h2>وضوح الصورة عبر الجلسة<small>٪</small></h2><div id="line"></div></section>
+      <section class="card"><h2>اهتمامه بالمشغّلين<small>فتح وحفظ ومقارنة</small></h2><div id="ops"></div></section>
+    </div>
+    <section class="card"><h2>الأحداث وأثرها <code id="count"></code></h2><ol id="events" class="events"></ol></section>
+  </article>
+</main>
+<div id="tip" role="tooltip"></div>`;
+const phone = el("phone");
+const tip = el("tip");
+document.addEventListener("mouseover", (e) => {
+  const t = (e.target as Element).closest?.("[data-tip]") as HTMLElement | SVGElement | null;
+  if (!t) return (tip.style.opacity = "0"), undefined;
+  tip.textContent = t.getAttribute("data-tip");
+  tip.style.opacity = "1";
+});
+document.addEventListener("mousemove", (e) => {
+  tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14) + "px";
+  tip.style.top = e.clientY + 16 + "px";
+});
+let history: { step: number; value: number; label: string }[] = [];
+
+function track(type: string, payload: Payload = {}) {
+  session.track(type, screen, payload);
+  const next = scoreSession(answers, session.events, catalog);
+  const old = result.ranking.slice(0, 3).map((r) => r.planId);
+  if (next.ranking.slice(0, 3).some((r, i) => r.planId !== old[i])) previous = old;
+  result = next;
+  if (!quiet.has(type) && type !== "section_closed")
+    history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
+  dashboard();
+}
+
+/* ---------- لوحة الحكّام ---------- */
+
+function dashboard() {
+  const p = result.persona;
+  const traits = Object.entries(result.traits)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1]);
+  el("persona").innerHTML = `
+    <div class="who"><small>الشخصية الحالية · جلسة #${session.session_id.slice(0, 6).toUpperCase()}</small>
+      <h1>${p.title}</h1><p>${p.description}</p></div>
+    <div class="chips">${traits.map(([k, v]) => `<span class="chip">${readable(k)} <b>${n(v)}</b></span>`).join("") || '<span class="muted">الصفات تطلع مع أول جواب.</span>'}</div>`;
+
+  const top = result.ranking[0];
+  const kpi = (label: string, value: string, extra = "") => `<div class="kpi"><small>${label}</small><b>${value}</b>${extra}</div>`;
+  el("kpis").innerHTML =
+    kpi("وضوح الصورة", n(p.confidence) + "٪", `<div class="bar"><i style="width:${p.confidence}%"></i></div>`) +
+    kpi("أعلى تطابق", top && top.match ? n(top.match) + "٪" : "—", top && top.match ? `<span>${P(top.planId).name}</span>` : "") +
+    kpi("أحداث مسجّلة", n(session.events.length), `<span>${n(result.impacts.length)} منها غيّرت الشخصية</span>`) +
+    kpi("باقات مستبعدة", n(result.excluded.length), `<span>من ${n(catalog.length)} باقة</span>`);
+
+  el("tree").innerHTML = answerTree(questions, answers, screen === "questions" ? question.id : null);
+  el("radar").innerHTML = radar(result.traits);
+  el("bars").innerHTML = matchBars(result.ranking.map((r) => ({ name: P(r.planId).name, operator: P(r.planId).operator, match: r.match })));
+  el("line").innerHTML = confidenceLine(history);
+  const interest: Record<string, number> = {};
+  for (const e of session.events)
+    if (["plan_opened", "plan_detail_opened", "plan_saved", "compare_added", "why_opened", "checkout_started"].includes(e.type) && e.payload.plan_id) {
+      const op = P(String(e.payload.plan_id)).operator;
+      interest[op] = (interest[op] ?? 0) + 1;
+    }
+  el("ops").innerHTML = operatorInterest(Object.entries(interest).sort((a, b) => b[1] - a[1]));
+
+  el("ranking").innerHTML = result.ranking
+    .slice(0, 3)
+    .map((r, i) => {
+      const plan = P(r.planId);
+      const before = previous.indexOf(r.planId);
+      const move = !previous.length ? "" : before === -1 ? '<em class="up">جديد</em>' : before > i ? `<em class="up">↑${n(before - i)}</em>` : before < i ? `<em class="down">↓${n(i - before)}</em>` : "";
+      return `<div class="rank ${move ? "moved" : ""}">
+        <span class="pos">${n(i + 1)}</span>
+        <div class="body"><div class="title"><b>${plan.name}</b><small style="--c:${operatorColor[plan.operator] ?? "#444"}">${plan.operator}</small>${move}</div>
+          <div class="match"><div class="bar"><i style="width:${r.match}%"></i></div><span>${n(r.match)}٪ تطابق</span></div>
+          <ul>${r.reasons.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>`;
+    })
+    .join("");
+  const byReason = result.excluded.reduce<Record<string, number>>((m, e) => ((m[e.reason] = (m[e.reason] ?? 0) + 1), m), {});
+  el("excluded").textContent = result.excluded.length
+    ? "استبعدنا: " + Object.entries(byReason).map(([r, c]) => r + " (" + n(c) + ")").join("، ")
+    : "";
+
+  const impacts = new Map(result.impacts.map((x) => [x.seq, x.deltas]));
+  const shown = session.events.filter((e) => !quiet.has(e.type));
+  el("count").textContent = n(session.events.length) + " حدث";
+  el("events").innerHTML = shown
+    .slice(-14)
+    .reverse()
+    .map((e) => {
+      const d = impacts.get(e.seq);
+      const effect = d
+        ? Object.entries(d).map(([k, v]) => `<span class="plus">+${n(v)} ${readable(k)}</span>`).join("")
+        : e.type === "question_answered"
+          ? answerEffect(String(e.payload.question_id), String(e.payload.option_id))
+          : '<span class="none">بدون أثر</span>';
+      return `<li><code>${n(e.seq)}</code><div><b>${eventLabel[e.type] ?? e.type}</b><span>${describe(e.payload)}</span></div><div class="effect">${effect}</div></li>`;
+    })
+    .join("");
+}
+
+function answerEffect(qid: string, oid: string) {
+  const t = Q(qid)?.options.find((o) => o.id === oid)?.traits ?? {};
+  const parts = Object.entries(t).map(([k, v]) => `<span class="plus">+${n(v)} ${readable(k)}</span>`);
+  return parts.join("") || '<span class="none">يحدد الفرع</span>';
+}
+
+function describe(p: Payload) {
+  const out: string[] = [];
+  if (p.plan_id) out.push(P(String(p.plan_id))?.name ?? "");
+  if (p.section) out.push(sections[String(p.section)] ?? "");
+  if (p.question_id) {
+    const q = Q(String(p.question_id));
+    const o = q?.options.find((x) => x.id === p.option_id);
+    out.push(o ? q.text + " ← " + o.label : q?.text ?? "");
+  }
+  if (p.list_position) out.push("ترتيبها " + n(Number(p.list_position)));
+  if (p.seconds !== undefined) out.push(n(Number(p.seconds)) + " ثانية");
+  if (p.value) out.push(String(p.value));
+  if (p.sort_by) out.push(p.sort_by === "price" ? "الأقل سعرًا" : "الأنسب لك");
+  return out.filter(Boolean).join(" · ");
+}
+
+/* ---------- المتجر داخل الجوال ---------- */
+
+function render(html: string, tray = "") {
+  observer?.disconnect();
+  epoch++;
+  phone.scrollTop = 0;
+  phone.innerHTML = html;
+  el("tray").innerHTML = tray;
+}
+
+function ask(q: Question) {
+  screen = "questions";
+  question = q;
+  entered = Date.now();
+  const step = answers.length + 1;
+  render(`
+    <div class="qhead"><small>نساعدك تختار · سؤال ${n(step)} من ٤</small>
+      <div class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i < step ? "done" : i === step ? "now" : ""}"></i>`).join("")}</div>
+      <h2>${q.text}</h2></div>
+    <div class="options">${q.options.map((o, i) => btn("answer", `<span class="key">${n(i + 1)}</span><span>${o.label}</span>`, o.id, "option")).join("")}</div>
+    <div class="qfoot">${answers.length ? btn("backq", "→ السابق", "", "link") : "<span></span>"}${btn("skip", "تصفّح كل الباقات", "", "link")}</div>`);
+  track("question_shown", { question_id: q.id });
+}
+
+function planCard(id: string, pos: number, featured = false) {
+  const p = P(id);
+  const r = result.ranking.find((x) => x.planId === id);
+  return `<button class="plan ${featured ? "featured" : ""}" data-action="open" data-value="${id}" data-pos="${pos}" style="--c:${operatorColor[p.operator] ?? "#444"}">
+    <div class="top"><span class="op">${p.operator}</span>${saved.has(id) ? '<span class="heart">محفوظة</span>' : ""}${r && r.match > 0 ? `<span class="fit">${n(r.match)}٪ لك</span>` : ""}</div>
+    <b>${p.name}</b>
+    <div class="spec"><strong>${n(p.gb)}<small> جيجا</small></strong><span>${n(p.days)} يوم</span></div>
+    <div class="price">${n(p.price)} <small>ريال</small>${p.approx ? '<em>سعر تقريبي</em>' : ""}</div>
+  </button>`;
+}
+
+function list() {
+  screen = "list";
+  selected = "";
+  why = false;
+  section = "";
+  const personalized = answers.length > 0 || result.impacts.length > 0;
+  const excluded = new Set(result.excluded.map((e) => e.planId));
+  let order = [...result.ranking.map((r) => r.planId), ...catalog.map((p) => p.id).filter((id) => excluded.has(id))];
+  if (filter !== "الكل") order = order.filter((id) => P(id).operator === filter);
+  if (sort === "price") order.sort((a, b) => P(a).price - P(b).price);
+  const top = personalized ? result.ranking.slice(0, 3).map((r) => r.planId) : [];
+  const operators = ["الكل", ...new Set(catalog.map((p) => p.operator))];
+  let pos = 0;
+  render(
+    `<div class="storehead"><small>بيانات تجريبية للعرض</small><h2>${personalized ? "اخترنا لك" : "باقات الجوال"}</h2></div>
+    ${top.length ? `<div class="featuredrow">${top.map((id) => planCard(id, ++pos, true)).join("")}</div><h3 class="sub">كل الباقات</h3>` : ""}
+    <div class="pills" role="group" aria-label="المشغّل">${operators.map((o) => btn("filter", o, o, o === filter ? "pill on" : "pill")).join("")}</div>
+    <div class="sortrow">${btn("sort", "الأنسب لك", "match", sort === "match" ? "on" : "")}${btn("sort", "الأقل سعرًا", "price", sort === "price" ? "on" : "")}</div>
+    <div class="plans">${order.map((id) => planCard(id, ++pos)).join("") || '<p class="muted">ما فيه باقات لهذا المشغّل.</p>'}</div>`,
+    trayHtml(),
+  );
+  depths = new Set();
+  track("plan_list_viewed", { plan_ids: order });
+  const mine = epoch;
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (mine !== epoch || !active) return;
+      for (const e of entries)
+        if (e.intersectionRatio >= 0.5) {
+          const c = e.target as HTMLElement;
+          track("plan_impression", { plan_id: c.dataset.value!, list_position: Number(c.dataset.pos) });
+          observer?.unobserve(c);
+        }
+    },
+    { root: phone, threshold: 0.5 },
+  );
+  phone.querySelectorAll(".plan").forEach((c) => observer!.observe(c));
+}
+
+function trayHtml() {
+  return compare.size ? `<div class="traybar"><span>${n(compare.size)} في المقارنة</span>${btn("compare", "قارن الحين", "", "primary small")}</div>` : "";
+}
+
+const meta = () => ({ plan_id: selected, list_position: position });
+
+function field(p: Plan, s: string) {
+  return { data: n(p.gb) + " جيجابايت لمدة " + n(p.days) + " يوم", calls: p.calls, international: p.international, social: p.social, price: n(p.price) + " ريال" + (p.note ? " · " + p.note : "") }[s];
+}
+
+function detail() {
+  const p = P(selected);
+  const r = result.ranking.find((x) => x.planId === selected);
+  const out = result.excluded.find((x) => x.planId === selected);
+  render(
+    `${btn("back", "→ الباقات", "", "link back")}
+    <div class="hero" style="--c:${operatorColor[p.operator] ?? "#444"}"><span class="op">${p.operator}</span><h2>${p.name}</h2>
+      <div class="big"><strong>${n(p.gb)}</strong><small>جيجا · ${n(p.days)} يوم</small></div>
+      <div class="price">${n(p.price)} ريال${p.approx ? " · سعر تقريبي" : ""}</div></div>
+    ${out ? `<p class="warn">ما رشّحناها لك: ${out.reason}</p>` : ""}
+    <div class="acc">${Object.keys(sections)
+      .map((s) => btn("section", `<span>${sections[s]}</span><span>${section === s ? "−" : "+"}</span>`, s, "row" + (section === s ? " open" : "")) + (section === s ? `<p class="ans">${field(p, s)}</p>` : ""))
+      .join("")}
+    ${btn("why", `<span>ليش هذي تناسبني؟</span><span>${why ? "−" : "+"}</span>`, "", "row why" + (why ? " open" : ""))}
+    ${why ? `<ul class="ans">${(r?.reasons ?? ["مستبعدة من الترشيح"]).map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}</div>
+    ${p.url ? `<a class="src" href="${p.url}" target="_blank" rel="noopener" data-action="source">مصدر السعر ↗</a>` : ""}`,
+    `<div class="traybar">${btn("save", saved.has(p.id) ? "محفوظة ✓" : "احفظ", "", "ghostbtn small")}${btn("add", compare.has(p.id) ? "المقارنة" : "قارن", "", "ghostbtn small")}${btn("checkout", "اشترِ", "", "primary small")}</div>`,
+  );
+}
+
+function dwell() {
+  if (screen === "plan_detail") track("plan_dwell", { ...meta(), seconds: Math.round((Date.now() - entered) / 100) / 10 });
+}
+
+function compareView() {
+  dwell();
+  screen = "compare";
+  const ids = [...compare];
+  track("compare_viewed", { plan_ids: ids, list_positions: ids.map((id) => String(comparePositions.get(id) ?? 0)) });
+  const rows: [string, (p: Plan) => string][] = [
+    ["السعر", (p) => n(p.price) + " ريال"],
+    ["البيانات", (p) => n(p.gb) + " جيجا"],
+    ["المدة", (p) => n(p.days) + " يوم"],
+    ["المكالمات", (p) => p.calls],
+    ["الدولي", (p) => p.international],
+    ["السوشل", (p) => p.social],
+    ["التطابق", (p) => n(result.ranking.find((r) => r.planId === p.id)?.match ?? 0) + "٪"],
+  ];
+  render(
+    `${btn("back", "→ الباقات", "", "link back")}<h2 class="ctitle">المقارنة</h2>
+    <table class="cmp"><thead><tr><th></th>${ids.map((id) => `<th>${P(id).name}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([label, f]) => `<tr><th>${label}</th>${ids.map((id) => `<td>${f(P(id))}</td>`).join("")}</tr>`).join("")}</tbody></table>`,
+  );
+}
+
+function start() {
+  active = true;
+  session.setAnswers(answers);
+  track("session_start", { device: matchMedia("(max-width:700px)").matches ? "mobile" : "desktop" });
+  ask(questions[0]);
+}
+
+function end() {
+  if (!active) return;
+  dwell();
+  session.end(screen);
+  active = false;
+}
+
+document.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-action]");
+  if (!t) return;
+  const a = t.dataset.action;
+  const v = t.dataset.value ?? "";
+  if (a === "answer") {
+    const o = question.options.find((x) => x.id === v)!;
+    answers = [...answers, { question_id: question.id, option_id: v }];
+    session.setAnswers(answers);
+    track("question_answered", { question_id: question.id, option_id: v, seconds: Math.round((Date.now() - entered) / 100) / 10 });
+    if (o.next) ask(Q(o.next));
+    else list();
+  } else if (a === "backq") {
+    const last = answers.at(-1)!;
+    answers = answers.slice(0, -1);
+    session.setAnswers(answers);
+    track("question_back", { question_id: last.question_id });
+    ask(Q(last.question_id));
+  } else if (a === "skip") {
+    track("questions_skipped", { question_id: question.id });
+    list();
+  } else if (a === "open") {
+    selected = v;
+    position = Number(t.dataset.pos);
+    screen = "plan_detail";
+    entered = Date.now();
+    section = "";
+    why = false;
+    track("plan_opened", meta());
+    detail();
+  } else if (a === "section") {
+    section = section === v ? "" : v;
+    track(section ? "plan_detail_opened" : "section_closed", { ...meta(), section: v });
+    detail();
+  } else if (a === "why") {
+    why = !why;
+    track(why ? "why_opened" : "section_closed", meta());
+    detail();
+  } else if (a === "source") {
+    track("source_opened", meta());
+  } else if (a === "save") {
+    if (!saved.has(selected)) {
+      saved.add(selected);
+      track("plan_saved", meta());
+    }
+    detail();
+  } else if (a === "add") {
+    if (compare.has(selected)) compareView();
+    else {
+      compare.add(selected);
+      comparePositions.set(selected, position);
+      track("compare_added", meta());
+      detail();
+    }
+  } else if (a === "compare") compareView();
+  else if (a === "back") {
+    dwell();
+    track("store_back", selected ? meta() : {});
+    list();
+  } else if (a === "filter") {
+    filter = v;
+    track("filter_applied", { filter: "operator", value: v });
+    list();
+  } else if (a === "sort") {
+    sort = v;
+    track("sort_changed", { sort_by: v });
+    list();
+  } else if (a === "checkout") {
+    dwell();
+    screen = "checkout";
+    track("checkout_started", meta());
+    const p = P(selected);
+    render(
+      `${btn("back", "→ الباقات", "", "link back")}<h2 class="ctitle">تأكيد الشراء</h2>
+      <div class="hero" style="--c:${operatorColor[p.operator] ?? "#444"}"><span class="op">${p.operator}</span><h2>${p.name}</h2><div class="price">${n(p.price)} ريال</div></div>
+      <p class="muted">محاكاة. ما فيه دفع حقيقي.</p>`,
+      `<div class="traybar">${btn("buy", "تأكيد الشراء التجريبي", "", "primary")}</div>`,
+    );
+  } else if (a === "buy") {
+    track("purchase_clicked", { ...meta(), price: P(selected).price });
+    screen = "complete";
+    render(`<div class="complete"><div class="check">✓</div><h2>تمت تجربة الشراء</h2><p>${P(selected).name}</p>${btn("back", "رجوع للباقات", "", "primary")}</div>`);
+  } else if (a === "export") {
+    track("session_exported");
+    session.download();
+  } else if (a === "reset") {
+    end();
+    session = createSession();
+    answers = [];
+    question = questions[0];
+    selected = "";
+    filter = "الكل";
+    sort = "match";
+    compare.clear();
+    saved.clear();
+    comparePositions.clear();
+    previous = [];
+    history = [];
+    result = scoreSession([], [], catalog);
+    start();
+  }
+});
+
+phone.addEventListener("scroll", () => {
+  if (screen !== "list" || phone.scrollHeight <= phone.clientHeight) return;
+  const pct = (100 * (phone.scrollTop + 1)) / (phone.scrollHeight - phone.clientHeight);
+  for (const d of [25, 50, 75, 100])
+    if (pct >= d && !depths.has(d)) {
+      depths.add(d);
+      track("scroll_depth", { percent: d });
+    }
+});
+window.addEventListener("pagehide", end);
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
+});
+start();
