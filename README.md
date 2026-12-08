@@ -45,6 +45,18 @@ python training/train_clickstream.py /path/to/clickstream.zip --output src/data/
 python training/train_retailrocket.py /path/to/events.csv.zip --uci-model src/data/clickstream-ranker.json --output /path/to/retailrocket-results --browser-model src/data/retailrocket-ranker.json
 ```
 
+## تدريب نموذج مفاضلة باقات الجوال
+
+يتعلّم نموذج XGBoost إضافي من [اختيارات دراسة Ogbo وزملائه](https://doi.org/10.17632/z83t75xm22.1) باستخدام [نسخة CSV المنشورة في Item Response Warehouse](https://itemresponsewarehouse.org/tables/ogbo_2021_mobile_plans_ng/) بترخيص CC BY 4.0. [Dataset attribution and preparation](training/data/README.md).
+
+كل مجموعة تدريب تعرض الباقتين وخيار «ولا باقة». استبعد التدريب والاختبار أسئلة التحقق الثابتة، وفُصل المشاركون بين المجموعتين. يتعلّم النموذج من السعر النسبي وفئة البيانات وفئة الدقائق. تقييمه يقيس اختيارات تجربة الاستبيان في نيجيريا. يسجّل ملف النموذج أعداد المجموعات والمشاركين ومقارنة مع اختيار الأرخص.
+
+يضيف المتصفح مخرجات النموذج إلى ترتيب الجلسة بعد بداية التفاعل. تُطبّع المواصفات بحسب الكتالوج المحلي، وتُحدّ مساهمة النموذج لأن مصدره سوق مختلف. يبقى سلوك التصفح مدخلًا لمحرك ترتيب الجلسة.
+
+```sh
+python training/train_telecom_choices.py training/data/ogbo_mobile_plan_choices.csv --output src/data/telecom-choice-ranker.json --native-model training/ogbo-xgboost-ranker.json
+```
+
 ## التشغيل المحلي
 
 استخدم Node.js 22.12 أو أحدث، ثم نفّذ:
