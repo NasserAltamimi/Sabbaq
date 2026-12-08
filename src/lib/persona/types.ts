@@ -6,7 +6,7 @@ export type Plan = {
   price: number;
   gb: number;
   days: number;
-  kind?: "prepaid" | "data";
+  kind?: "prepaid" | "postpaid" | "data";
   calls: string;
   international: string;
   social: string;
@@ -56,6 +56,6 @@ export type SessionScore = {
   persona: Persona;
   explanations: string[];
   priceInterest?: { center: number; low: number; high: number; plans: number };
-  rankingSource?: "xgboost";
+  rankingSource?: "xgboost" | "hybrid";
 };
 export const readable = (key: string) => key.replaceAll("_", " ");

@@ -1,325 +1,235 @@
 [
   {
-    "id": "q1_age",
-    "text": "كم عمرك؟",
+    "id": "q_for",
+    "text": "الشريحة لمين؟",
     "options": [
       {
-        "id": "u25",
-        "label": "أقل من ٢٥",
-        "traits": {},
-        "next": "q2_student"
+        "id": "self",
+        "label": "لي أنا",
+        "traits": {
+          "شخصي": 2
+        },
+        "next": "q_pain"
       },
       {
-        "id": "25_39",
-        "label": "من ٢٥ إلى ٣٩",
-        "traits": {},
-        "next": "q2_for_whom"
+        "id": "child",
+        "label": "لولدي أو بنتي",
+        "traits": {
+          "يشتري_لغيره": 3
+        },
+        "next": "q_control"
       },
       {
-        "id": "40p",
-        "label": "٤٠ وفوق",
-        "traits": {},
-        "next": "q2_family"
+        "id": "worker",
+        "label": "لعامل منزلي",
+        "traits": {
+          "يشتري_لغيره": 3
+        },
+        "next": "q_intl_other"
+      },
+      {
+        "id": "family",
+        "label": "لأحد ثاني من أهلي",
+        "traits": {
+          "يشتري_لغيره": 3
+        },
+        "next": "q_data_other"
       }
     ]
   },
   {
-    "id": "q2_student",
-    "text": "تدرس حاليًا؟",
+    "id": "q_pain",
+    "text": "وش أكثر شي يضايقك في باقتك الحالية؟",
     "options": [
       {
-        "id": "student",
-        "label": "إيه، طالب",
+        "id": "runs_out",
+        "label": "بياناتي تخلص بدري",
         "traits": {
-          "طالب": 3,
+          "بيانات_عالية": 2
+        },
+        "next": "q_data"
+      },
+      {
+        "id": "overpay",
+        "label": "أدفع على شي ما أستخدمه",
+        "traits": {
           "ميزانية_محدودة": 2
         },
-        "next": "q3_use"
+        "next": "q_data"
       },
       {
-        "id": "work",
-        "label": "لا، أشتغل",
+        "id": "intl_cost",
+        "label": "الاتصال الدولي غالي",
         "traits": {
-          "موظف": 2
+          "دولي": 2
         },
-        "next": "q3_use"
+        "next": "q_data"
+      },
+      {
+        "id": "new_line",
+        "label": "ما عندي باقة الحين",
+        "traits": {},
+        "next": "q_data"
       }
     ]
   },
   {
-    "id": "q3_use",
-    "text": "وش أكثر شي تستخدم فيه النت؟",
+    "id": "q_data",
+    "text": "برا الواي فاي، كم ساعة تقريبًا تستخدم النت باليوم؟",
     "options": [
       {
-        "id": "social",
-        "label": "سوشل ميديا",
+        "id": "lt1",
+        "label": "أقل من ساعة",
         "traits": {
-          "سوشل": 3
+          "بيانات_متوسطة": 1
         },
-        "next": "q4_budget"
+        "next": "q_calls"
       },
       {
-        "id": "stream",
-        "label": "ألعاب وبث",
+        "id": "h1_2",
+        "label": "١–٢ ساعة",
         "traits": {
-          "بيانات_عالية": 3
+          "بيانات_متوسطة": 3,
+          "سوشل": 1
         },
-        "next": "q4_budget"
+        "next": "q_calls"
       },
       {
-        "id": "study",
-        "label": "دراسة وتصفح",
+        "id": "h3_4",
+        "label": "٣–٤ ساعات",
         "traits": {
-          "بيانات_متوسطة": 2
+          "بيانات_عالية": 2,
+          "بيانات_متوسطة": 1,
+          "سوشل": 2
         },
-        "next": "q4_budget"
+        "next": "q_calls"
+      },
+      {
+        "id": "gt4",
+        "label": "أكثر من ٤ ساعات",
+        "traits": {
+          "بيانات_عالية": 4,
+          "سوشل": 1
+        },
+        "next": "q_calls"
       }
     ]
   },
   {
-    "id": "q4_budget",
-    "text": "كم ميزانيتك بالشهر؟",
+    "id": "q_calls",
+    "text": "كم مكالمة عادية (مو واتساب) تسوي باليوم؟",
     "options": [
       {
-        "id": "low",
-        "label": "أقل من ٥٠",
+        "id": "none",
+        "label": "ولا وحدة تقريبًا",
+        "traits": {},
+        "next": "q_intl"
+      },
+      {
+        "id": "c1_3",
+        "label": "١–٣ مكالمات",
+        "traits": {
+          "مكالمات_محلية": 1
+        },
+        "next": "q_intl"
+      },
+      {
+        "id": "c4_10",
+        "label": "٤–١٠ مكالمات",
+        "traits": {
+          "مكالمات_محلية": 2
+        },
+        "next": "q_intl"
+      },
+      {
+        "id": "gt10",
+        "label": "أكثر من ١٠",
+        "traits": {
+          "مكالمات_محلية": 3
+        },
+        "next": "q_intl"
+      }
+    ]
+  },
+  {
+    "id": "q_intl",
+    "text": "تتصل على أحد خارج السعودية؟",
+    "options": [
+      {
+        "id": "no",
+        "label": "لا",
+        "traits": {},
+        "next": "q_budget"
+      },
+      {
+        "id": "apps",
+        "label": "إيه، بالتطبيقات بس",
+        "traits": {
+          "بيانات_متوسطة": 1
+        },
+        "next": "q_budget"
+      },
+      {
+        "id": "sometimes",
+        "label": "إيه، من رقمي أحيانًا",
+        "traits": {
+          "دولي": 2
+        },
+        "next": "q_budget"
+      },
+      {
+        "id": "weekly",
+        "label": "إيه، من رقمي كل أسبوع",
+        "traits": {
+          "دولي": 4
+        },
+        "next": "q_budget"
+      }
+    ]
+  },
+  {
+    "id": "q_budget",
+    "text": "كم تقدر تدفع على الباقة بالشهر؟",
+    "options": [
+      {
+        "id": "lt50",
+        "label": "أقل من ٥٠ ريال",
         "traits": {
           "ميزانية_محدودة": 4
         },
         "next": null
       },
       {
-        "id": "mid",
-        "label": "٥٠–١٠٠",
+        "id": "b50_89",
+        "label": "٥٠–٨٩ ريال",
         "traits": {
-          "ميزانية_متوسطة": 4
+          "ميزانية_متوسطة": 3,
+          "ميزانية_محدودة": 1
         },
         "next": null
       },
       {
-        "id": "high",
-        "label": "أكثر من ١٠٠",
+        "id": "b90_149",
+        "label": "٩٠–١٤٩ ريال",
         "traits": {
-          "ميزانية_مرنة": 3
-        },
-        "next": null
-      }
-    ]
-  },
-  {
-    "id": "q2_for_whom",
-    "text": "الشريحة لك أو لشخص ثاني؟",
-    "options": [
-      {
-        "id": "self",
-        "label": "لي",
-        "traits": {
-          "شخصي": 2
-        },
-        "next": "q3_priority"
-      },
-      {
-        "id": "other",
-        "label": "لشخص ثاني",
-        "traits": {
-          "يشتري_لغيره": 3
-        },
-        "next": "q3_recipient"
-      }
-    ]
-  },
-  {
-    "id": "q3_priority",
-    "text": "وش أهم شي عندك؟",
-    "options": [
-      {
-        "id": "data",
-        "label": "بيانات كثيرة",
-        "traits": {
-          "بيانات_عالية": 3
-        },
-        "next": "q4_abroad"
-      },
-      {
-        "id": "intl",
-        "label": "مكالمات دولية",
-        "traits": {
-          "دولي": 3
-        },
-        "next": "q4_abroad"
-      },
-      {
-        "id": "cost",
-        "label": "أرخص سعر",
-        "traits": {
-          "ميزانية_محدودة": 3
-        },
-        "next": "q4_abroad"
-      }
-    ]
-  },
-  {
-    "id": "q4_abroad",
-    "text": "تتصل على أهلك برا من رقمك، أو واتساب؟",
-    "options": [
-      {
-        "id": "phone",
-        "label": "من رقمي",
-        "traits": {
-          "دولي": 2
+          "ميزانية_مرنة": 2,
+          "ميزانية_متوسطة": 2
         },
         "next": null
       },
       {
-        "id": "app",
-        "label": "واتساب",
+        "id": "gte150",
+        "label": "١٥٠ ريال وأكثر",
         "traits": {
-          "بيانات_متوسطة": 2
+          "ميزانية_مرنة": 4
         },
         "next": null
       }
     ]
   },
   {
-    "id": "q3_recipient",
-    "text": "لمين الشريحة؟",
-    "options": [
-      {
-        "id": "wife",
-        "label": "زوجة",
-        "traits": {},
-        "next": "q4_recipient_use"
-      },
-      {
-        "id": "child",
-        "label": "ولد أو بنت",
-        "traits": {
-          "بيانات_متوسطة": 1
-        },
-        "next": "q4_recipient_use"
-      },
-      {
-        "id": "worker",
-        "label": "عامل منزلي",
-        "traits": {
-          "دولي": 2,
-          "ميزانية_محدودة": 2
-        },
-        "next": "q4_recipient_use"
-      }
-    ]
-  },
-  {
-    "id": "q4_recipient_use",
-    "text": "وش بيستخدمها فيه أكثر؟",
-    "options": [
-      {
-        "id": "voice",
-        "label": "مكالمات",
-        "traits": {
-          "مكالمات_محلية": 3
-        },
-        "next": null
-      },
-      {
-        "id": "data",
-        "label": "نت",
-        "traits": {
-          "بيانات_عالية": 3
-        },
-        "next": null
-      },
-      {
-        "id": "both",
-        "label": "الاثنين",
-        "traits": {
-          "مكالمات_محلية": 2,
-          "بيانات_متوسطة": 2
-        },
-        "next": null
-      }
-    ]
-  },
-  {
-    "id": "q2_family",
-    "text": "الشريحة لك أو لأحد من عائلتك؟",
-    "options": [
-      {
-        "id": "self",
-        "label": "لي",
-        "traits": {
-          "شخصي": 2
-        },
-        "next": "q3_self"
-      },
-      {
-        "id": "family",
-        "label": "لأحد من عائلتي",
-        "traits": {
-          "أب_أو_أم": 3,
-          "يشتري_لغيره": 3
-        },
-        "next": "q3_family_age"
-      }
-    ]
-  },
-  {
-    "id": "q3_self",
-    "text": "وش أهم شي عندك؟",
-    "options": [
-      {
-        "id": "voice",
-        "label": "مكالمات محلية",
-        "traits": {
-          "مكالمات_محلية": 3
-        },
-        "next": "q4_budget"
-      },
-      {
-        "id": "data",
-        "label": "بيانات",
-        "traits": {
-          "بيانات_عالية": 3
-        },
-        "next": "q4_budget"
-      },
-      {
-        "id": "intl",
-        "label": "دولي",
-        "traits": {
-          "دولي": 3
-        },
-        "next": "q4_budget"
-      }
-    ]
-  },
-  {
-    "id": "q3_family_age",
-    "text": "كم عمره؟",
-    "options": [
-      {
-        "id": "kid",
-        "label": "أقل من ١٢",
-        "traits": {},
-        "next": "q4_control"
-      },
-      {
-        "id": "teen",
-        "label": "١٢–١٧",
-        "traits": {},
-        "next": "q4_control"
-      },
-      {
-        "id": "adult",
-        "label": "١٨ وفوق",
-        "traits": {},
-        "next": "q4_control"
-      }
-    ]
-  },
-  {
-    "id": "q4_control",
-    "text": "تبي تتحكم في استخدامه؟",
+    "id": "q_control",
+    "text": "تبي تحدد له وقت النت والمصروف؟",
     "options": [
       {
         "id": "yes",
@@ -327,13 +237,129 @@
         "traits": {
           "رقابة_أبوية": 3
         },
-        "next": null
+        "next": "q_data_other"
       },
       {
         "id": "no",
         "label": "لا",
         "traits": {},
-        "next": null
+        "next": "q_data_other"
+      }
+    ]
+  },
+  {
+    "id": "q_intl_other",
+    "text": "كم مرة بيتصل على أهله برا من الشريحة؟",
+    "options": [
+      {
+        "id": "rarely",
+        "label": "نادرًا",
+        "traits": {
+          "دولي": 1
+        },
+        "next": "q_data_other"
+      },
+      {
+        "id": "monthly",
+        "label": "مرة أو مرتين بالشهر",
+        "traits": {
+          "دولي": 2
+        },
+        "next": "q_data_other"
+      },
+      {
+        "id": "weekly",
+        "label": "كل أسبوع",
+        "traits": {
+          "دولي": 3
+        },
+        "next": "q_data_other"
+      },
+      {
+        "id": "daily",
+        "label": "كل يوم تقريبًا",
+        "traits": {
+          "دولي": 4
+        },
+        "next": "q_data_other"
+      }
+    ]
+  },
+  {
+    "id": "q_data_other",
+    "text": "برا الواي فاي، كم ساعة تقريبًا بيستخدم النت باليوم؟",
+    "options": [
+      {
+        "id": "lt1",
+        "label": "أقل من ساعة",
+        "traits": {
+          "بيانات_متوسطة": 1
+        },
+        "next": "q_calls_other"
+      },
+      {
+        "id": "h1_2",
+        "label": "١–٢ ساعة",
+        "traits": {
+          "بيانات_متوسطة": 3,
+          "سوشل": 1
+        },
+        "next": "q_calls_other"
+      },
+      {
+        "id": "h3_4",
+        "label": "٣–٤ ساعات",
+        "traits": {
+          "بيانات_عالية": 2,
+          "بيانات_متوسطة": 1,
+          "سوشل": 2
+        },
+        "next": "q_calls_other"
+      },
+      {
+        "id": "gt4",
+        "label": "أكثر من ٤ ساعات",
+        "traits": {
+          "بيانات_عالية": 4,
+          "سوشل": 1
+        },
+        "next": "q_calls_other"
+      }
+    ]
+  },
+  {
+    "id": "q_calls_other",
+    "text": "كم مكالمة عادية (مو واتساب) بيسوي باليوم؟",
+    "options": [
+      {
+        "id": "none",
+        "label": "ولا وحدة تقريبًا",
+        "traits": {},
+        "next": "q_budget"
+      },
+      {
+        "id": "c1_3",
+        "label": "١–٣ مكالمات",
+        "traits": {
+          "مكالمات_محلية": 1
+        },
+        "next": "q_budget"
+      },
+      {
+        "id": "c4_10",
+        "label": "٤–١٠ مكالمات",
+        "traits": {
+          "مكالمات_محلية": 2
+        },
+        "next": "q_budget"
+      },
+      {
+        "id": "gt10",
+        "label": "أكثر من ١٠",
+        "traits": {
+          "مكالمات_محلية": 3
+        },
+        "next": "q_budget"
       }
     ]
   }

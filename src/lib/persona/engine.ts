@@ -5,6 +5,7 @@ import { prioritizeTradeoff } from "./tradeoff";
 import {
   readable,
   type Answer,
+  type Ranking,
   type Excluded,
   type Impact,
   type Persona,
@@ -28,6 +29,7 @@ const traitReason: Record<string, string> = {
   دولي: "دقائق دولية لأهلك برا",
   مكالمات_محلية: "دقائق محلية كافية",
   ميزانية_محدودة: "سعرها ضمن ميزانية محدودة",
+  فوق_الميزانية: "أغلى من الميزانية اللي حددتها",
   ميزانية_متوسطة: "سعرها في حدود ميزانيتك",
   ميزانية_مرنة: "مزايا أعلى تناسب ميزانية مرنة",
   طالب: "عرض موجّه للطلاب",
@@ -112,13 +114,19 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
   });
 
   const total = Object.values(traits).reduce((s, v) => s + Math.max(0, v), 0);
+  // الميزانية اللي قالها العميل حدّ يحترمه الترتيب، مو مجرد صفة تنجمع مع غيرها:
+  // الباقة اللي تتعدّى السقف بأكثر من ١٥٪ ينقص وزنها إلى ٣٠٪.
+  const budgetAnswer = answers.find((a) => a.question_id === "q_budget")?.option_id;
+  const ceiling = ({ lt50: 50, b50_89: 89, b90_149: 149 } as Record<string, number>)[budgetAnswer ?? ""];
   const ranking = eligible
     .map((p) => {
       const parts = Object.entries(p.traits)
         .map(([k, affinity]) => ({ k, v: affinity * Math.max(0, traits[k] ?? 0) }))
         .filter((x) => x.v > 0)
         .sort((a, b) => b.v - a.v);
-      const score = parts.reduce((s, x) => s + x.v, 0);
+      const over = ceiling !== undefined && p.price > ceiling * 1.15;
+      const score = parts.reduce((s, x) => s + x.v, 0) * (over ? 0.3 : 1);
+      if (over) parts.unshift({ k: "فوق_الميزانية", v: 0 });
       return {
         planId: p.id,
         score: Math.round(score * 100) / 100,
@@ -136,11 +144,34 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
 
   const learned = rankBehavior(events, catalog, eligible);
   const persona = personaOf(traits, answers, signals + (learned?.evidence ?? 0));
+  // بعد أول تصفّح ما نرمي الأجوبة: ندمجها مع ترتيب النموذج (انظر blend تحت)
+  const blended = learned && answers.length ? blend(ranking, learned.ranking, answers.length, learned.evidence) : null;
   return {
-    traits, ranking: prioritizeTradeoff(learned?.ranking ?? ranking, events), excluded, impacts, explanations,
+    traits, ranking: prioritizeTradeoff(blended ?? learned?.ranking ?? ranking, events), excluded, impacts, explanations,
     persona: learned && !answers.length
       ? { ...persona, title: "اهتمام يتشكّل من تصفّحك", description: "ترتيب الباقات يتحدّث مع الإشارات الجديدة في هالجلسة." }
       : persona,
-    ...(learned ? { priceInterest: learned.priceInterest, rankingSource: "xgboost" as const } : {}),
+    ...(learned ? { priceInterest: learned.priceInterest, rankingSource: blended ? "hybrid" as const : "xgboost" as const } : {}),
   };
+}
+
+// دمج الأجوبة مع ترتيب النموذج. قاعدة تصميم بسيطة (مو مدرّبة):
+// كل جواب وزنه ١، وكل إشارة سلوك وزنها ٠٫٥ (بحد ٨ إشارات)، فكلما زاد التصفّح زاد وزن النموذج،
+// وتبقى الأجوبة مؤثرة وما تنهمل بعد أول ضغطة. قيد الميزانية موجود أصلًا في درجة الأجوبة (×٠٫٣ فوق السقف).
+export function blend(stated: Ranking[], learned: Ranking[], answerCount: number, evidence: number): Ranking[] {
+  const alpha = answerCount / (answerCount + Math.min(evidence, 8) * 0.5);
+  const maxStated = Math.max(...stated.map((r) => r.score), 1e-9);
+  const margins = learned.map((r) => r.score);
+  const lo = Math.min(...margins);
+  const span = Math.max(...margins) - lo || 1;
+  return learned
+    .map((b) => {
+      const q = stated.find((r) => r.planId === b.planId);
+      const qs = (q?.score ?? 0) / maxStated;
+      const bs = (b.score - lo) / span;
+      const score = alpha * qs + (1 - alpha) * bs;
+      const reasons = [...new Set([...(q && q.score > 0 ? q.reasons.slice(0, 1) : []), ...b.reasons])].slice(0, 3);
+      return { planId: b.planId, score: Math.round(score * 1000) / 1000, match: Math.round(100 * score), reasons };
+    })
+    .sort((a, b) => b.score - a.score || a.planId.localeCompare(b.planId, "en"));
 }
