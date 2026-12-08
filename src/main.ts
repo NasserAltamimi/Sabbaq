@@ -103,7 +103,12 @@ let position = 0;
 let section = "";
 let why = false;
 let filter = "الكل";
-let sort = "match";
+const demoPlans = ["z79", "z169"];
+const storeSorts = [
+  ["demo", "عرض الديمو"], ["match", "الأنسب لك"], ["price", "السعر من الأقل"],
+  ["price-desc", "السعر من الأعلى"], ["data", "الأكثر بيانات"],
+];
+let sort = "demo";
 let query = "";
 let category = "all";
 let listScroll = 0;
@@ -492,7 +497,7 @@ function describe(p: Payload) {
   if (p.list_position) out.push("ترتيبها " + n(Number(p.list_position)));
   if (p.seconds !== undefined) out.push(n(Number(p.seconds)) + " ثانية");
   if (p.value) out.push(String(p.value));
-  if (p.sort_by) out.push(p.sort_by === "price" ? "الأقل سعرًا" : "الأنسب لك");
+  if (p.sort_by) out.push(storeSorts.find(([id]) => id === p.sort_by)?.[1] ?? String(p.sort_by));
   return out.filter(Boolean).join(" · ");
 }
 
@@ -584,6 +589,9 @@ function populatePlans(recordListView: boolean) {
     const content = searchable(`${plan.name} ${plan.operator} ${plan.operator === "stc" ? "سوا اس تي سي" : ""} ${plan.gb} جيجا`);
     return terms.every(term => content.includes(term));
   });
+  if (sort === "demo") {
+    order = [...demoPlans.filter(id => order.includes(id)), ...order.filter(id => !demoPlans.includes(id))];
+  }
   if (sort === "price") order.sort((a, b) => P(a).price - P(b).price);
   if (sort === "price-desc") order.sort((a, b) => P(b).price - P(a).price);
   if (sort === "data") order.sort((a, b) => P(b).gb - P(a).gb);
@@ -603,7 +611,6 @@ function list(restoreScroll = false) {
   section = "";
   const operators = ["الكل", ...new Set(catalog.map((p) => p.operator))];
   const types = [["all", "الكل"], ["prepaid", "مسبق الدفع"], ["postpaid", "مفوتر"], ["data", "بيانات فقط"]];
-  const sorts = [["match", "الأنسب لك"], ["price", "السعر من الأقل"], ["price-desc", "السعر من الأعلى"], ["data", "الأكثر بيانات"]];
   const option = ([value, label]: string[], current: string) =>
     `<option value="${value}"${value === current ? " selected" : ""}>${label}</option>`;
   render(
@@ -614,7 +621,7 @@ function list(restoreScroll = false) {
     <div class="pills" role="group" aria-label="نوع الباقة">${types.map(([value, label]) => btn("category", label, value, category === value ? "pill on" : "pill", `aria-pressed="${category === value}"`)).join("")}</div>
     <div class="store-toolbar"><span id="plan-count" aria-live="polite"></span>
       <label>المشغّل <select id="operator-filter">${operators.map(name => option([name, name], filter)).join("")}</select></label>
-      <label>الترتيب <select id="plan-sort">${sorts.map(item => option(item, sort)).join("")}</select></label>
+      <label>الترتيب <select id="plan-sort">${storeSorts.map(item => option(item, sort)).join("")}</select></label>
     </div>
     <div id="plans" class="plans"></div>`,
     trayHtml(),
@@ -728,7 +735,7 @@ document.addEventListener("click", (e) => {
     if (!tradeoff || tradeoffDismissed || tradeoffPriority || (v !== "saving" && v !== "data")) return;
     tradeoffPriority = v;
     track("tradeoff_selected", { question: tradeoff.question, priority: v, plan_id: tradeoff[v].id, alternative_id: tradeoff[v === "saving" ? "data" : "saving"].id });
-    if (screen === "list" && sort === "match") populatePlans(false);
+    if (screen === "list" && (sort === "demo" || sort === "match")) populatePlans(false);
     el("store").focus({ preventScroll: true });
   } else if (a === "tradeoff-skip") {
     if (!tradeoff || tradeoffDismissed || tradeoffPriority) return;
@@ -808,7 +815,7 @@ document.addEventListener("click", (e) => {
     session = createSession();
     selected = "";
     filter = "الكل";
-    sort = "match";
+    sort = "demo";
     category = "all";
     query = "";
     listScroll = 0;
