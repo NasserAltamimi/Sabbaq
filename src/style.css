@@ -414,6 +414,20 @@ main { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
 .tradeoff-option-label { color: #274881; font-weight: 750; }
 .tradeoff .tradeoff-status { margin: 9px 0 0; font-weight: 650; }
 .tradeoff-status:empty { margin: 0; }
+#tradeoff-dialog {
+  width: min(510px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 14px;
+  border: 1px solid #bdcfed;
+  border-radius: 18px;
+  background: #f8fbff;
+  color: var(--ink);
+  box-shadow: 0 20px 75px #081a3c80;
+  color-scheme: light;
+}
+#tradeoff-dialog::backdrop { background: #0a132c88; }
+#tradeoff-dialog .tradeoff { margin: 0; }
+#tradeoff-dialog > .link { margin-block-start: 6px; padding-inline: 6px; }
 @media (max-width: 440px) {
   .tradeoff-options { grid-template-columns: 1fr; }
 }
