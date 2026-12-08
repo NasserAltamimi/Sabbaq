@@ -1,13 +1,19 @@
 import model from "../../data/xgboost-ranker.json" with { type: "json" };
+import clickstreamModel from "../../data/clickstream-ranker.json" with { type: "json" };
                                                            
 
                                                                
-const trees = model.trees          ;
+const catalogTrees = model.trees          ;
+const clickTrees = clickstreamModel.trees          ;
 
 // rank:ndcg uses the untransformed margin. XGBoost's numeric splits and
 // accumulation are float32, including each leaf contribution.
 export function predictMargin(features          ) {
-  let score = Math.fround(model.baseScore);
+  return margin(features, catalogTrees, model.baseScore);
+}
+
+function margin(features          , trees        , baseScore        ) {
+  let score = Math.fround(baseScore);
   for (const [left, right, feature, value, missingLeft] of trees) {
     let node = 0;
     while (left[node] !== -1) {
@@ -18,6 +24,30 @@ export function predictMargin(features          ) {
     score = Math.fround(score + Math.fround(value[node]));
   }
   return score;
+}
+
+function clickstreamAdjustment(events                , recent              ) {
+  const adjustments = new Map                ();
+  const opens = events.filter(event => event.type === "plan_opened");
+  const candidates = recent.filter(entry => entry.opened > 0);
+  if (opens.length < 3 || candidates.length < 2) return adjustments;
+
+  const prices = candidates.map(entry => entry.plan.price).sort((a, b) => a - b);
+  const middle = Math.floor(prices.length / 2);
+  const center = prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2;
+  const predictions = candidates.map(entry => {
+    let last = opens.length - 1;
+    while (last >= 0 && opens[last].payload.plan_id !== entry.plan.id) last--;
+    const features = [Math.min(8, entry.opened), Math.min(12, opens.length - last - 1),
+      Math.min(1, Math.abs(entry.plan.price - center) / Math.max(center, 1)), Math.min(12, opens.length)];
+    return { id: entry.plan.id, score: margin(features, clickTrees, clickstreamModel.baseScore) };
+  });
+  const mean = predictions.reduce((sum, prediction) => sum + prediction.score, 0) / predictions.length;
+  // Cross-domain clicks are supporting evidence. Keep the contribution bounded
+  // so the catalog ranker retains control over dwell, comparison and data fit.
+  for (const prediction of predictions)
+    adjustments.set(prediction.id, 0.22 * Math.tanh(prediction.score - mean));
+  return adjustments;
 }
 
 export const behavioralEvents = new Set([
@@ -78,6 +108,7 @@ export function rankBehavior(events                , catalog        , eligible  
   const ordered = [...byPlan.values()].sort((a, b) => b.lastSeq - a.lastSeq);
   const now = ordered[0].time;
   const recent = ordered.filter(entry => now - entry.time <= 90).slice(0, 6);
+  const clickAdjustments = clickstreamAdjustment(events, recent);
   const weights = recent.map((entry, age) => ({
     entry,
     weight: (1 + Math.min(entry.opened, 2) * 0.3 + Math.min(entry.compared, 1) * 0.45) * 0.54 ** age,
@@ -103,7 +134,7 @@ export function rankBehavior(events                , catalog        , eligible  
       entry ? Math.min(300, Math.max(now - entry.time, (1 - decay) * 45)) : 300,
       operatorShare, distance, Math.abs(Math.log1p(plan.gb) - dataCenter), Math.min(12, count),
     ];
-    const score = predictMargin(features);
+    const score = predictMargin(features) + (clickAdjustments.get(plan.id) ?? 0);
     const reasons           = [];
     if (entry?.compared) reasons.push("أضفتها للمقارنة في هالجلسة");
     if (entry?.opened) reasons.push("فتحت تفاصيل الباقة");
