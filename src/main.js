@@ -100,21 +100,20 @@ const mark = '<span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
 el("app").innerHTML = `
 <header>
   <div class="brand">${mark}<b>سبّاق</b><span>مختبر التوصيات</span></div>
-  <div class="actions">${btn("questions", "أسئلة الاختيار")}${btn("export", "تصدير الجلسة")}${btn("reset", "جلسة جديدة", "", "light")}</div>
+  <div class="actions">${btn("questions", "أسئلة الاختيار")}${btn("export", "تصدير الجلسة")}${btn("reset", "جلسة جديدة", "", "light")}<a class="judge-jump" href="#judges">لوحة الحكّام</a></div>
 </header>
 <main>
-  <aside class="device" dir="rtl" aria-label="متجر الباقات">
+  <aside id="store" class="device" dir="rtl" aria-label="متجر الباقات" tabindex="-1">
     <div id="phone"></div>
     <div id="tray"></div>
   </aside>
-  <article dir="rtl" aria-label="لوحة الحكّام">
+  <article id="judges" dir="rtl" aria-label="لوحة الحكّام" tabindex="-1">
+    <a class="judge-jump judge-return" href="#store">الرجوع للمتجر</a>
+    <section id="live-summary" class="card live-summary" aria-live="polite"></section>
+    <section class="card"><h2>أفضل ثلاث باقات</h2><div id="ranking"></div><p id="excluded" class="muted"></p></section>
     <section id="persona" class="persona"></section>
     <div id="kpis" class="kpis"></div>
-    <section id="live-summary" class="card live-summary" aria-live="polite"></section>
-    <div class="grid g-rank">
-      <section class="card"><h2>أفضل ثلاث باقات</h2><div id="ranking"></div><p id="excluded" class="muted"></p></section>
-      <section class="card"><h2>مؤشر الترتيب لكل باقة</h2><div id="bars"></div></section>
-    </div>
+    <section class="card"><h2>مؤشر الترتيب لكل باقة</h2><div id="bars"></div></section>
     <div class="grid g-tree">
       <section class="card"><h2>شجرة الأجوبة<small>مرّر على أي جواب يطلع لك وش يضيف</small></h2><div id="tree"></div></section>
       <section class="card"><h2>ملف الاستخدام<small>نقاط كل محور</small></h2><div id="radar"></div></section>

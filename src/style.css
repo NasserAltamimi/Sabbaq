@@ -315,11 +315,6 @@ ul.ans { padding-right: 32px; }
   .g-tree, .g-rank, .g-two { grid-template-columns: 1fr; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-width: 900px) {
-  main { grid-template-columns: 1fr; direction: rtl; }
-  .device { position: static; height: 720px; max-width: 400px; margin: 0 auto; width: 100%; }
-}
-
 .live-summary { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .live-summary div { display: grid; gap: 3px; }
 .live-summary small { color: var(--muted); }
@@ -387,7 +382,8 @@ main { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
 .compare-toggle[aria-pressed="true"] { color: white; background: #25468b; border-color: #25468b; }
 .store-empty { grid-column: 1 / -1; padding: 14px; color: var(--muted); }
 .live-summary small, .model-label { color: var(--text-2); }
-.g-rank { grid-template-columns: 1fr; }
+.judge-jump { display: none; }
+#store, #judges { scroll-margin-top: 115px; }
 #bars { max-height: 360px; overflow-y: auto; }
 .tradeoff {
   margin: 12px 0 16px;
@@ -422,13 +418,28 @@ main { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
   .tradeoff-options { grid-template-columns: 1fr; }
 }
 @media (max-width: 970px) {
-  main { grid-template-columns: 1fr; }
-  .device { position: static; max-width: none; height: min(790px, 85dvh); }
-}
-@media (max-width: 540px) {
-  header { flex-wrap: wrap; gap: 8px; }
-  .actions button { padding-inline: 8px; font-size: 12px; }
+  main { grid-template-columns: minmax(0, 1.2fr) minmax(220px, 1fr); gap: 12px; padding-inline: 12px; }
   #phone { padding: 12px; }
   .plans { grid-template-columns: 1fr; }
+  #judges .card { padding: 12px; }
+  #judges .live-summary { gap: 9px; }
+  #judges .rank .title { flex-wrap: wrap; }
   .store-toolbar > span { width: 100%; }
+}
+@media (max-width: 559px) {
+  main { grid-template-columns: 1fr; }
+  .device { position: static; height: min(790px, 85dvh); }
+  header { flex-wrap: wrap; gap: 8px; }
+  .actions { flex-wrap: wrap; gap: 5px; }
+  .actions button { padding-inline: 8px; font-size: 12px; }
+  .judge-jump {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 5px 8px;
+    border: 1px solid #a8ccff;
+    border-radius: 999px;
+    color: #d4e5ff;
+    font-size: 12px;
+    text-decoration: none;
+  }
 }
