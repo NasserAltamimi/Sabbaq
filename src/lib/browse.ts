@@ -1,53 +1,43 @@
 import type { Payload } from "./persona/types";
 
-export function observePlanDetail(context: Payload, emit: (type: string, payload: Payload) => void) {
+export function observePlanDetail(context: Payload, onFrame: () => void) {
   const exposure_id = crypto.randomUUID();
-  const milestones = [1500, 4000, 8000, 16000, 30000];
   let visibleSince = document.hidden ? undefined : performance.now();
   let elapsed = 0;
-  let reported = 0;
-  let timer: number | undefined;
+  let frame = 0;
 
-  const total = () => elapsed + (visibleSince === undefined ? 0 : performance.now() - visibleSince);
-
-  function report() {
-    const seconds = Math.min(30, Math.round(total() / 100) / 10);
-    if (seconds <= reported) return;
-    reported = seconds;
-    emit("plan_dwell", { ...context, exposure_id, seconds });
-  }
-
-  function schedule() {
-    window.clearTimeout(timer);
-    const next = milestones.find(ms => ms > reported * 1000);
-    if (visibleSince === undefined || next === undefined) return;
-    timer = window.setTimeout(() => {
-      if (document.hidden) return;
-      report();
-      schedule();
-    }, Math.max(1, next - total()));
-  }
+  const duration = () => elapsed + (visibleSince === undefined ? 0 : performance.now() - visibleSince);
+  const reading = () => ({ ...context, exposure_id, seconds: duration() / 1000 });
 
   function pause() {
-    elapsed = total();
+    elapsed = duration();
     visibleSince = undefined;
-    window.clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  }
+
+  function update() {
+    if (document.hidden) return;
+    onFrame();
+    frame = requestAnimationFrame(update);
   }
 
   function onVisibilityChange() {
     if (document.hidden) pause();
-    else {
+    else if (visibleSince === undefined) {
       visibleSince = performance.now();
-      schedule();
+      frame = requestAnimationFrame(update);
     }
   }
 
   document.addEventListener("visibilitychange", onVisibilityChange);
-  schedule();
-  return () => {
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-    pause();
-    report();
+  if (!document.hidden) frame = requestAnimationFrame(update);
+  return {
+    reading,
+    stop() {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      pause();
+      return reading();
+    },
   };
 }
 

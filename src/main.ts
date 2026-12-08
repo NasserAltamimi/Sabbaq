@@ -111,7 +111,7 @@ const compare = new Set<string>();
 const saved = new Set<string>();
 const comparePositions = new Map<string, number>();
 let stopObserving: (() => void) | undefined;
-let stopDetailDwell: (() => void) | undefined;
+let detailDwell: ReturnType<typeof observePlanDetail> | undefined;
 let depths = new Set<number>();
 let active = true;
 
@@ -267,7 +267,44 @@ function track(type: string, payload: Payload = {}) {
   const eventScreen = type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen;
   session.track(type, eventScreen, payload);
   if (type === "plan_impression" || type === "plan_card_view_ended") return;
-  const next = scoreSession([], session.events, catalog);
+  updateRanking(scoreCurrentSession(), type, payload);
+  if (!tradeoff && result.rankingSource && behavioralEvents.has(type)) {
+    tradeoff = findTradeoff(result.ranking.map(row => P(row.planId)), session.events, String(payload.plan_id ?? ""));
+    if (tradeoff) session.track("tradeoff_shown", eventScreen, { plan_ids: [tradeoff.saving.id, tradeoff.data.id] });
+  }
+  if (!quiet.has(type) && type !== "section_closed")
+    history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
+  dashboard();
+  renderTradeoff();
+}
+
+function scoreCurrentSession() {
+  const reading = detailDwell?.reading();
+  return scoreSession([], reading ? [...session.events, {
+    session_id: session.session_id,
+    seq: session.events.length + 1,
+    ts: new Date().toISOString(),
+    type: "plan_dwell",
+    screen: "plan_detail",
+    payload: reading,
+  }] : session.events, catalog);
+}
+
+function refreshDetailRanking() {
+  const next = scoreCurrentSession();
+  const changed = next.priceInterest?.center !== result.priceInterest?.center
+    || next.ranking.slice(0, 6).some((row, i) => {
+      const displayed = result.ranking[i];
+      return row.planId !== displayed?.planId || row.match !== displayed.match
+        || row.reasons[0] !== displayed.reasons[0] || row.reasons[1] !== displayed.reasons[1];
+    });
+  if (changed) {
+    updateRanking(next, "plan_dwell", meta());
+    dashboard();
+  } else result = next;
+}
+
+function updateRanking(next: SessionScore, type: string, payload: Payload) {
   const old = result.ranking.map((r) => r.planId);
   const topChanged = next.ranking.slice(0, 3).some((r, i) => r.planId !== old[i]);
   const rangeChanged = next.priceInterest?.center !== result.priceInterest?.center;
@@ -299,14 +336,6 @@ function track(type: string, payload: Payload = {}) {
     };
   }
   result = next;
-  if (!tradeoff && result.rankingSource && behavioralEvents.has(type)) {
-    tradeoff = findTradeoff(result.ranking.map(row => P(row.planId)), session.events, planId);
-    if (tradeoff) session.track("tradeoff_shown", eventScreen, { plan_ids: [tradeoff.saving.id, tradeoff.data.id] });
-  }
-  if (!quiet.has(type) && type !== "section_closed")
-    history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
-  dashboard();
-  renderTradeoff();
 }
 
 /* ---------- لوحة الحكّام ---------- */
@@ -613,9 +642,9 @@ function detail() {
 }
 
 function dwell() {
-  const stop = stopDetailDwell;
-  stopDetailDwell = undefined;
-  stop?.();
+  const reading = detailDwell?.stop();
+  detailDwell = undefined;
+  if (reading && reading.seconds > 0) track("plan_dwell", reading);
 }
 
 function compareView() {
@@ -680,7 +709,7 @@ document.addEventListener("click", (e) => {
     section = "";
     why = false;
     track("plan_opened", meta());
-    stopDetailDwell = observePlanDetail(meta(), track);
+    detailDwell = observePlanDetail(meta(), refreshDetailRanking);
     detail();
   } else if (a === "tradeoff") {
     if (!tradeoff || tradeoffDismissed || tradeoffPriority || (v !== "saving" && v !== "data")) return;
