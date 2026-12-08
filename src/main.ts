@@ -1,17 +1,14 @@
 import "./style.css";
-import tree from "./data/questions.json";
 import inventory from "./data/catalog.json";
 import { scoreSession } from "./lib/persona/engine";
 import { behavioralEvents } from "./lib/persona/behavior";
-import { findTradeoff, type Tradeoff } from "./lib/persona/tradeoff";
-import { observePlanCards } from "./lib/browse";
+import { findTradeoff, type Tradeoff, type TradeoffPriority } from "./lib/persona/tradeoff";
+import { observePlanCards, observePlanDetail } from "./lib/browse";
 import { createSession } from "./lib/session";
-import { answerTree, radar, confidenceLine, operatorInterest } from "./lib/charts";
-import { readable, type Plan, type Question, type Answer, type Payload, type SessionScore } from "./lib/persona/types";
+import { radar, confidenceLine, operatorInterest } from "./lib/charts";
+import { readable, type Plan, type Payload, type SessionScore, type TrackedEvent } from "./lib/persona/types";
 
-const questions = tree as Question[];
 const catalog = inventory as unknown as Plan[];
-const Q = (id: string) => questions.find((q) => q.id === id)!;
 const P = (id: string) => catalog.find((p) => p.id === id)!;
 const n = (x: number) => x.toLocaleString("ar-SA", { maximumFractionDigits: 1 });
 // البيانات غير المحدودة مخزّنة في الكتالوج كـ 1000 جيجا
@@ -59,11 +56,6 @@ const sections: Record<string, string> = {
 };
 const eventLabel: Record<string, string> = {
   session_start: "بدأت الجلسة",
-  question_shown: "ظهر سؤال",
-  question_answered: "جاوب",
-  question_back: "رجع لسؤال",
-  questions_skipped: "تخطّى الأسئلة",
-  questions_restarted: "بدأ أسئلة الاختيار",
   plan_list_viewed: "فتح قائمة الباقات",
   plan_impression: "شاف بطاقة",
   plan_card_view_ended: "غابت البطاقة",
@@ -74,6 +66,8 @@ const eventLabel: Record<string, string> = {
   plan_dwell: "قرأ الباقة",
   compare_added: "أضاف للمقارنة",
   compare_removed: "شال من المقارنة",
+  tradeoff_shown: "ظهر سؤال التوفير أو البيانات",
+  tradeoff_skipped: "كمّل التصفّح بدون إجابة",
   tradeoff_selected: "حدّد أولويته في المفاضلة",
   plan_search: "بحث عن باقة",
   compare_viewed: "فتح المقارنة",
@@ -91,20 +85,18 @@ const eventLabel: Record<string, string> = {
   session_exported: "صدّر الجلسة",
 };
 // أحداث كثيرة التكرار نخفيها من السجل المعروض، وتبقى في الملف المصدَّر.
-const quiet = new Set(["plan_impression", "plan_card_view_ended", "question_shown", "scroll_depth", "session_start"]);
+const quiet = new Set(["plan_impression", "plan_card_view_ended", "scroll_depth", "session_start"]);
 
 let session = createSession();
-let answers: Answer[] = [];
-let question = questions[0];
-let screen = "questions";
-let entered = 0;
+let screen = "list";
 let result: SessionScore = scoreSession([], [], catalog);
 let previous: string[] = [];
 let lastChange = "";
 type Impact = { what: string; plan: string; from: number; to: number; entered: number; range?: string };
 let impact: Impact | null = null;
 let tradeoff: Tradeoff | undefined;
-let tradeoffPriority: keyof Tradeoff | undefined;
+let tradeoffPriority: TradeoffPriority | undefined;
+let tradeoffDismissed = false;
 const seenCards = new Set<string>();
 let selected = "";
 let position = 0;
@@ -119,6 +111,7 @@ const compare = new Set<string>();
 const saved = new Set<string>();
 const comparePositions = new Map<string, number>();
 let stopObserving: (() => void) | undefined;
+let detailDwell: ReturnType<typeof observePlanDetail> | undefined;
 let depths = new Set<number>();
 let active = true;
 
@@ -133,7 +126,7 @@ const explainHtml = `
       <li class="flow-step">
         <div class="flow-node"><span class="flow-ico"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.9-2.5L4.3 15a1.5 1.5 0 0 1 2.4-1.8L9 15.5"/><path d="M5 5l-1.5-1.5M8.5 2.5V1M3 8.5H1.5"/></svg></span><span class="flow-no">١</span></div>
         <h3>نلتقط الإشارات</h3>
-        <p>من ٤ إلى ٦ أسئلة اختيارية حسب الفرع، وكل توقف أو فتح أو مقارنة أو حفظ يُسجَّل كحدث.</p>
+        <p>نبدأ بالتصفّح. نموذج متدرّب على جلسات محاكاة يختار متى يسأل عن التوفير أو البيانات، أو يترك العميل يكمل.</p>
         <div class="flow-ex"><small>مثال</small>توقف ٤ ثوانٍ عند «سوا فليكس ٦٥»</div>
       </li>
       <li class="flow-step">
@@ -192,7 +185,7 @@ const mark = '<span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
 el("app").innerHTML = `
 <header>
   <div class="brand">${mark}<b>سبّاق</b><span>مختبر توصية الباقات</span></div>
-  <div class="actions">${btn("questions", "أسئلة الاختيار")}${btn("export", "تصدير الجلسة")}${btn("reset", "جلسة جديدة", "", "light")}<a class="judge-jump" href="#judges">لوحة الحكّام</a></div>
+  <div class="actions">${btn("export", "تصدير الجلسة")}${btn("reset", "جلسة جديدة", "", "light")}<a class="judge-jump" href="#judges">لوحة الحكّام</a></div>
 </header>
 <main>
   <div class="phone-col" dir="rtl"><p class="pane-label"><span>٠١</span>تجربة العميل</p>
@@ -201,6 +194,7 @@ el("app").innerHTML = `
     <aside id="store" class="device" dir="rtl" aria-label="متجر الباقات" tabindex="-1">
       <div class="statusbar" dir="ltr" aria-hidden="true"><b id="clock"></b><span class="island"></span><span class="sb-icons"><i class="sig"><i></i><i></i><i></i><i></i></i><i class="wifi"></i><i class="batt"><i></i></i></span></div>
       <div id="phone"></div>
+      <div id="tradeoff" aria-live="polite"></div>
       <div id="tray"></div>
       <span class="home-bar" aria-hidden="true"></span>
     </aside>
@@ -221,8 +215,8 @@ el("app").innerHTML = `
     </section>
     <div id="profile-row" class="grid g-tree">
       <section class="exhibit">
-        <header class="ex-head"><span class="ex-no">الشكل ٢</span><h2>مسار الأسئلة<small>مرّر على أي جواب يطلع لك وش يضيف</small></h2></header>
-        <div id="tree"></div>
+        <header class="ex-head"><span class="ex-no">الشكل ٢</span><h2>سؤال الجلسة</h2></header>
+        <p class="prose" id="tradeoff-activity"></p>
       </section>
       <section class="exhibit">
         <header class="ex-head"><span class="ex-no">الشكل ٣</span><h2>ملف الاستخدام<small>كيف يشوف النموذج العميل الحين</small></h2></header>
@@ -273,7 +267,56 @@ function track(type: string, payload: Payload = {}) {
   const eventScreen = type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen;
   session.track(type, eventScreen, payload);
   if (type === "plan_impression" || type === "plan_card_view_ended") return;
-  const next = scoreSession(answers, session.events, catalog);
+  const events = scoringEvents();
+  updateRanking(scoreSession([], events, catalog), type, payload);
+  if (behavioralEvents.has(type)) maybeAsk(events, String(payload.plan_id ?? ""), eventScreen);
+  if (!quiet.has(type) && type !== "section_closed")
+    history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
+  dashboard();
+  renderTradeoff();
+}
+
+function scoringEvents(): TrackedEvent[] {
+  const reading = detailDwell?.reading();
+  return reading ? [...session.events, {
+    session_id: session.session_id,
+    seq: session.events.length + 1,
+    ts: new Date().toISOString(),
+    type: "plan_dwell",
+    screen: "plan_detail",
+    payload: reading,
+  }] : session.events;
+}
+
+function maybeAsk(events: TrackedEvent[], planId: string, eventScreen: string) {
+  if (tradeoff || !result.rankingSource) return false;
+  tradeoff = findTradeoff(result.ranking.map(row => P(row.planId)), events, planId);
+  if (!tradeoff) return false;
+  session.track("tradeoff_shown", eventScreen, {
+    question: tradeoff.question,
+    plan_ids: [tradeoff.saving.id, tradeoff.data.id],
+  });
+  return true;
+}
+
+function refreshDetailRanking() {
+  const events = scoringEvents();
+  const next = scoreSession([], events, catalog);
+  const changed = next.priceInterest?.center !== result.priceInterest?.center
+    || next.ranking.slice(0, 6).some((row, i) => {
+      const displayed = result.ranking[i];
+      return row.planId !== displayed?.planId || row.match !== displayed.match
+        || row.reasons[0] !== displayed.reasons[0] || row.reasons[1] !== displayed.reasons[1];
+    });
+  if (changed) {
+    updateRanking(next, "plan_dwell", meta());
+  } else result = next;
+  const asked = maybeAsk(events, selected, screen);
+  if (changed || asked) dashboard();
+  if (asked) renderTradeoff();
+}
+
+function updateRanking(next: SessionScore, type: string, payload: Payload) {
   const old = result.ranking.map((r) => r.planId);
   const topChanged = next.ranking.slice(0, 3).some((r, i) => r.planId !== old[i]);
   const rangeChanged = next.priceInterest?.center !== result.priceInterest?.center;
@@ -294,8 +337,7 @@ function track(type: string, payload: Payload = {}) {
     const movers = nextIds.slice(0, 3).map((id, to) => ({ id, to, from: old.indexOf(id) }))
       .sort((x, y) => (y.from - y.to) - (x.from - x.to));
     const star = movers.find((m) => m.id === planId && m.from !== m.to) ?? movers[0];
-    const answerLabel = payload.question_id ? Q(String(payload.question_id))?.options.find((o) => o.id === payload.option_id)?.label : undefined;
-    const what = ["المستخدم " + (eventLabel[type] ?? type), planId ? "«" + ad(P(planId)?.name ?? "") + "»" : answerLabel ? "«" + answerLabel + "»" : ""].filter(Boolean).join(" ");
+    const what = ["المستخدم " + (eventLabel[type] ?? type), planId ? "«" + ad(P(planId)?.name ?? "") + "»" : ""].filter(Boolean).join(" ");
     impact = {
       what,
       plan: star.id,
@@ -306,12 +348,6 @@ function track(type: string, payload: Payload = {}) {
     };
   }
   result = next;
-  if (!tradeoffPriority)
-    tradeoff = result.rankingSource ? findTradeoff(result.ranking.map(row => P(row.planId))) : undefined;
-  if (!quiet.has(type) && type !== "section_closed")
-    history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
-  dashboard();
-  renderTradeoff();
 }
 
 /* ---------- لوحة الحكّام ---------- */
@@ -323,7 +359,6 @@ function dashboard() {
     .sort((a, b) => b[1] - a[1]);
   const top = result.ranking[0];
   const topPlan = top ? P(top.planId) : undefined;
-  const answered = answers.length;
   const signals = session.events.filter((event) => behavioralEvents.has(event.type)).length;
   const learned = Boolean(result.rankingSource);
   const eligible = catalog.filter((plan) => !result.excluded.some((e) => e.planId === plan.id));
@@ -331,18 +366,18 @@ function dashboard() {
   const cheapest = byPrice[0];
 
   const price = result.priceInterest;
-  const cold = !answered && !signals;
-  const mode = learned ? 2 : answered ? 1 : 0;
+  const cold = !signals;
+  const mode = tradeoffPriority ? 2 : learned ? 1 : 0;
   const priceRank = new Map(byPrice.map((plan, i) => [plan.id, i]));
   const top3 = result.ranking.slice(0, 3).map((r) => r.planId);
   const notCheapest = top3.filter((id) => (priceRank.get(id) ?? 0) > 2).length;
 
   const takeaway = cold
-    ? "ما عندي أي إشارة عن المستخدم للحين، فأرتّب بالسعر. أول جواب أو أول توقف عند باقة أتعلّم منه."
+    ? "أرتّب بالسعر إلى أن يتفاعل المستخدم مع الباقات."
     : topPlan
       ? `أرشّح للمستخدم «${ad(topPlan.name)}» بـ ${money(topPlan.price)} ر.س · ${gbt(topPlan)}${cheapest && cheapest.id !== topPlan.id ? `، مع إن أرخص باقة ${money(cheapest.price)} ر.س` : "، وهي أرخص باقة مؤهلة"}.`
       : "";
-  const modes = ["بالسعر", "بالإجابات", result.rankingSource === "hybrid" ? "الإجابات + السلوك" : "بالسلوك · XGBoost"];
+  const modes = ["بالسعر", "بالسلوك · XGBoost", "بالسلوك وأولوية العميل"];
   el("status").innerHTML = `
     <div class="st-head">
       <div>
@@ -356,9 +391,8 @@ function dashboard() {
     </div>
     <p class="takeaway">${takeaway}</p>
     ${cold
-      ? `<div class="cold-actions">${btn("questions", "ابدأ الأسئلة", "", "cta")}<span>أو افتح أي باقة في الجوال وشوف الترتيب يتحرّك</span></div>`
+      ? `<div class="cold-actions">تصفّح الباقات عشان تشوف الترتيب يتحدّث.</div>`
       : `<div class="st-meta">
-          <span><b>${n(answered)}</b> إجابات</span>
           <span><b>${n(signals)}</b> إشارات سلوكية</span>
           ${price ? `<span>نطاق السعر المرجّح <b>${n(price.low)}–${n(price.high)}</b> ر.س</span>` : ""}
           <span class="traits">${traits.slice(0, 4).map(([k, v]) => `<i>${readable(k)} <b>${n(v)}</b></i>`).join("")}</span>
@@ -413,7 +447,11 @@ function dashboard() {
 
   el("profile-row").hidden = cold;
   el("signals-row").hidden = cold;
-  el("tree").innerHTML = answerTree(questions, answers, screen === "questions" ? question.id : null);
+  el("tradeoff-activity").textContent = tradeoffPriority === "saving" ? "اختار التوفير."
+    : tradeoffPriority === "data" ? "اختار بيانات أكثر."
+    : tradeoffDismissed ? "تخطّى سؤال المفاضلة."
+    : tradeoff ? `النموذج اختار يسأل عن ${tradeoff.question === "saving" ? "التوفير" : "البيانات"}.`
+    : "أنتظر تفاعلًا يوضح مفاضلة بين باقتين.";
   el("radar").innerHTML = radar(result.traits);
   el("line").innerHTML = confidenceLine(history);
   const interest: Record<string, number> = {};
@@ -438,18 +476,10 @@ function dashboard() {
           ? '<span class="none">إشارة للنموذج</span>'
           : e.type === "tradeoff_selected"
           ? '<span class="plus">أولوية صريحة</span>'
-          : e.type === "question_answered"
-          ? answerEffect(String(e.payload.question_id), String(e.payload.option_id))
           : '<span class="none">بدون أثر</span>';
       return `<li><code>${n(e.seq)}</code><div><b>${eventLabel[e.type] ?? e.type}</b><span>${describe(e.payload)}</span></div><div class="effect">${effect}</div></li>`;
     })
     .join("");
-}
-
-function answerEffect(qid: string, oid: string) {
-  const t = Q(qid)?.options.find((o) => o.id === oid)?.traits ?? {};
-  const parts = Object.entries(t).map(([k, v]) => `<span class="plus">+${n(v)} ${readable(k)}</span>`);
-  return parts.join("") || '<span class="none">يحدد الفرع</span>';
 }
 
 function describe(p: Payload) {
@@ -457,11 +487,7 @@ function describe(p: Payload) {
   if (p.plan_id) out.push(ad(P(String(p.plan_id))?.name ?? ""));
   if (p.priority) out.push(p.priority === "saving" ? "التوفير" : "بيانات أكثر");
   if (p.section) out.push(sections[String(p.section)] ?? "");
-  if (p.question_id) {
-    const q = Q(String(p.question_id));
-    const o = q?.options.find((x) => x.id === p.option_id);
-    out.push(o ? q.text + " ← " + o.label : q?.text ?? "");
-  }
+  if (Array.isArray(p.plan_ids)) out.push(p.plan_ids.map(id => ad(P(id)?.name ?? "")).filter(Boolean).join(" / "));
   if (p.list_position) out.push("ترتيبها " + n(Number(p.list_position)));
   if (p.seconds !== undefined) out.push(n(Number(p.seconds)) + " ثانية");
   if (p.value) out.push(String(p.value));
@@ -471,56 +497,11 @@ function describe(p: Payload) {
 
 /* ---------- «ليش هذي تناسبني؟»: أسباب تقارن الباقة باحتياج العميل، مو بتصرّفه ---------- */
 
-const answerOf = (...ids: string[]) => answers.find((a) => ids.includes(a.question_id));
-const labelOf = (a?: Answer) => (a ? Q(a.question_id)?.options.find((o) => o.id === a.option_id)?.label ?? "" : "");
-// تقديرات أولية لاحتياج ٢٨ يوم من إجابات الساعات والمكالمات (تحتاج معايرة ببيانات حقيقية)
-const gbNeed: Record<string, number> = { lt1: 5, h1_2: 10, h3_4: 25, gt4: 50 };
-const minutesNeed: Record<string, number> = { none: 0, c1_3: 250, c4_10: 800, gt10: 1500 };
-const budgetCap: Record<string, number> = { lt50: 50, b50_89: 89, b90_149: 149 };
-const planMinutes = (plan: Plan) => /غير محدودة/.test(plan.calls) ? Infinity : /بدون/.test(plan.calls) ? 0 : Number(plan.calls.match(/\d+/)?.[0] ?? 0);
-const hasIntl = (plan: Plan) => (plan.traits["دولي"] ?? 0) > 0 || /\d+\s*دقيقة دولية/.test(plan.international);
-
-function fitFor(plan: Plan) {
-  const good: string[] = [];
-  const warn: string[] = [];
-  const data = answerOf("q_data", "q_data_other");
-  const calls = answerOf("q_calls", "q_calls_other");
-  const intl = answerOf("q_intl", "q_intl_other");
-  const budget = answerOf("q_budget");
-  const who = answerOf("q_for")?.option_id;
-  const you = who && who !== "self" ? "استخدامه" : "استخدامك";
-
-  if (data) {
-    const need = gbNeed[data.option_id];
-    if (plan.gb >= need) good.push(`${gbt(plan)} لـ${n(plan.days)} يوم تغطي ${you} للنت برا الواي فاي (${labelOf(data)} باليوم)`);
-    else warn.push(`${gbt(plan)} ممكن ما تكفي ${labelOf(data)} نت باليوم`);
-  }
-  if (calls && calls.option_id !== "none") {
-    const mins = planMinutes(plan);
-    if (mins >= minutesNeed[calls.option_id]) good.push(`${ad(plan.calls)}، تكفي ${labelOf(calls)} باليوم`);
-    else warn.push(mins ? `${ad(plan.calls)} ممكن ما تكفي ${labelOf(calls)} باليوم` : "ما فيها مكالمات عادية");
-  }
-  if (intl && !["no", "apps", "rarely"].includes(intl.option_id)) {
-    if (hasIntl(plan)) good.push(`فيها دقائق دولية (${ad(plan.calls)})`);
-    else warn.push("ما فيها دقائق دولية، والاتصال برا بيكون بتكلفة إضافية");
-  }
-  if (budget) {
-    const cap = budgetCap[budget.option_id];
-    if (cap === undefined || plan.price <= cap) good.push(`سعرها ${money(plan.price)} ريال، ضمن ميزانيتك (${labelOf(budget)})`);
-    else warn.push(`أغلى من ميزانيتك (${labelOf(budget)}) بـ${money(plan.price - cap)} ريال`);
-  }
-  if (!answers.length && result.priceInterest) {
-    const { low, high } = result.priceInterest;
-    if (plan.price >= low && plan.price <= high) good.push(`سعرها في نفس نطاق الباقات اللي تقارن بينها (${n(low)}–${n(high)} ريال)`);
-  }
-  return { good, warn };
-}
-
 function whyHtml(plan: Plan) {
-  const { good, warn } = fitFor(plan);
-  if (!good.length && !warn.length)
-    return `<div class="ans why-ans"><p>عشان نقول لك إذا تناسبك، نحتاج نعرف استخدامك.</p>${btn("questions", "جاوب ٤–٦ أسئلة سريعة", "", "link")}</div>`;
-  return `<div class="ans why-ans">${good.length ? `<ul class="why-good">${good.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}${warn.length ? `<ul class="why-warn">${warn.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}</div>`;
+  const excluded = result.excluded.find(row => row.planId === plan.id);
+  if (excluded) return `<div class="ans why-ans"><p>${excluded.reason}</p></div>`;
+  const reasons = result.ranking.find(row => row.planId === plan.id)?.reasons ?? [];
+  return `<div class="ans why-ans"><ul class="why-good">${reasons.map(reason => `<li>${ad(reason)}</li>`).join("")}</ul></div>`;
 }
 
 /* ---------- المتجر داخل الجوال ---------- */
@@ -535,9 +516,8 @@ function render(html: string, tray = "") {
 }
 
 function renderTradeoff() {
-  const slot = document.getElementById("tradeoff");
-  if (!slot) return;
-  if (!tradeoff) {
+  const slot = el("tradeoff");
+  if (!tradeoff || tradeoffDismissed || !["list", "plan_detail", "compare"].includes(screen)) {
     slot.replaceChildren();
     delete slot.dataset.state;
     return;
@@ -546,48 +526,29 @@ function renderTradeoff() {
 
   if (slot.dataset.state === state) return;
   slot.dataset.state = state;
-  slot.innerHTML = tradeoffCard(tradeoff, "tradeoff-title");
+  slot.innerHTML = tradeoffPriority
+    ? `<p class="tradeoff-confirmation">أولويتك ${tradeoffPriority === "saving" ? "التوفير" : "بيانات أكثر"}</p>`
+    : tradeoffCard(tradeoff, "tradeoff-title");
 }
 
-function tradeoffCard({ saving, data }: Tradeoff, titleId: string) {
-  const card = (plan: Plan, priority: keyof Tradeoff, label: string, benefit: string) => {
-    const chosen = tradeoffPriority === priority;
-    return `<button class="tradeoff-option" data-action="tradeoff" data-value="${priority}" aria-pressed="${chosen}">
-      <span class="tradeoff-option-label">${label}${chosen ? " ✓" : ""}</span>
+function tradeoffCard({ saving, data, question }: Tradeoff, titleId: string) {
+  const card = (plan: Plan, priority: TradeoffPriority, label: string, benefit: string) => {
+    return `<button class="tradeoff-option" data-action="tradeoff" data-value="${priority}">
+      <span class="tradeoff-option-label">${label}</span>
       <strong>${ad(plan.name)}</strong>
       <span>${money(plan.price)} ريال · ${gbt(plan)} · ${n(plan.days)} يوم${plan.approx ? " · السعر تقريبي" : ""}</span>
       <b>${benefit}</b>
     </button>`;
   };
   return `<section class="tradeoff" aria-labelledby="${titleId}">
-    <h2 id="${titleId}">مفاضلة من ترشيحاتك</h2>
-    <p>قارن السعر والبيانات حسب مدة كل باقة.${saving.approx || data.approx ? " فرق السعر تقريبي." : ""}</p>
+    <h2 id="${titleId}">${question === "saving" ? "يهمّك توفر في سعر الباقة؟" : "تحتاج بيانات أكثر؟"}</h2>
+    <p>تصفّحت خيارين يختلفون بالسعر والبيانات.</p>
     <div class="tradeoff-options">
       ${card(saving, "saving", "أبي أوفّر", `وفّر ${money(data.price - saving.price)} ريال`)}
       ${card(data, "data", "أبي بيانات أكثر", `${data.gb >= UNL ? "بيانات غير محدودة" : "+" + n(data.gb - saving.gb) + " جيجا"} مقابل ${money(data.price - saving.price)} ريال زيادة`)}
     </div>
-    <p class="tradeoff-status" role="status">${tradeoffPriority ? `ترشيحك الأول الحين «${ad((tradeoffPriority === "saving" ? saving : data).name)}» حسب اختيارك.` : ""}</p>
+    ${btn("tradeoff-skip", "كمّل تصفّح", "", "link")}
   </section>`;
-}
-
-// عدد الأسئلة المتبقية في أطول فرع من هنا، عشان شريط التقدّم يقول الحقيقة
-function remaining(q: Question): number {
-  return 1 + Math.max(0, ...q.options.map((o) => (o.next ? remaining(Q(o.next)) : 0)));
-}
-
-function ask(q: Question) {
-  screen = "questions";
-  question = q;
-  entered = Date.now();
-  const step = answers.length + 1;
-  const total = answers.length + remaining(q);
-  render(`
-    <div class="qhead"><small>نساعدك تختار · سؤال ${n(step)} من ${n(total)}</small>
-      <div class="dots">${Array.from({ length: total }, (_, k) => k + 1).map((i) => `<i class="${i < step ? "done" : i === step ? "now" : ""}"></i>`).join("")}</div>
-      <h2>${q.text}</h2></div>
-    <div class="options">${q.options.map((o, i) => btn("answer", `<span class="key">${n(i + 1)}</span><span>${o.label}</span>`, o.id, "option")).join("")}</div>
-    <div class="qfoot">${answers.length ? btn("backq", "→ السابق", "", "link") : "<span></span>"}${btn("skip", "تصفّح كل الباقات", "", "link")}</div>`);
-  track("question_shown", { question_id: q.id });
 }
 
 function planCard(id: string, pos: number) {
@@ -654,7 +615,7 @@ function list(restoreScroll = false) {
       <label>المشغّل <select id="operator-filter">${operators.map(name => option([name, name], filter)).join("")}</select></label>
       <label>الترتيب <select id="plan-sort">${sorts.map(item => option(item, sort)).join("")}</select></label>
     </div>
-    <div id="tradeoff"></div><div id="plans" class="plans"></div>`,
+    <div id="plans" class="plans"></div>`,
     trayHtml(),
   );
   (el("plan-search") as HTMLInputElement).value = query;
@@ -681,7 +642,6 @@ function detail() {
     <div class="hero" style="--c:${operatorColor[p.operator] ?? "#444"}"><span class="op">${p.operator}</span><h2>${ad(p.name)}</h2>
       <div class="big"><strong>${p.gb >= UNL ? "∞" : n(p.gb)}</strong><small>${p.gb >= UNL ? "غير محدود" : "جيجا"} · ${n(p.days)} يوم</small></div>
       <div class="price">${money(p.price)} ريال${p.approx ? " · سعر تقريبي" : ""}</div></div>
-    <div id="tradeoff"></div>
     ${out ? `<p class="warn">ما رشّحناها لك: ${out.reason}</p>` : ""}
     <div class="acc">${Object.keys(sections)
       .map((s) => btn("section", `<span>${sections[s]}</span><span>${section === s ? "−" : "+"}</span>`, s, "row" + (section === s ? " open" : "")) + (section === s ? `<p class="ans">${field(p, s)}</p>` : ""))
@@ -694,7 +654,9 @@ function detail() {
 }
 
 function dwell() {
-  if (screen === "plan_detail") track("plan_dwell", { ...meta(), seconds: Math.round((Date.now() - entered) / 100) / 10 });
+  const reading = detailDwell?.stop();
+  detailDwell = undefined;
+  if (reading && reading.seconds > 0) track("plan_dwell", reading);
 }
 
 function compareView() {
@@ -710,34 +672,18 @@ function compareView() {
     ["الدولي", (p) => ad(p.international)],
     ["السوشل", (p) => ad(p.social)],
   ];
-  // بدل رقم داخلي ما يفهمه العميل: كم شرط من احتياجه تحققه الباقة، وأيها الأنسب
-  const fits = new Map(ids.map((id) => [id, fitFor(P(id))]));
-  const known = [...fits.values()].some((f) => f.good.length + f.warn.length > 0);
-  const best = known
-    ? ids.reduce((a, b) => {
-        const fa = fits.get(a)!, fb = fits.get(b)!;
-        return fb.good.length - fb.warn.length > fa.good.length - fa.warn.length ? b : a;
-      })
-    : "";
-  if (known)
-    rows.push(["يناسب احتياجك", (p) => {
-      const f = fits.get(p.id)!;
-      const total = f.good.length + f.warn.length;
-      const short = (w: string) => /^ما فيها دقائق دولية/.test(w) ? "بدون دقائق دولية" : /ميزانيتك/.test(w) ? "فوق ميزانيتك" : /جيجا/.test(w) ? "بيانات أقل من احتياجك" : /^ما فيها مكالمات/.test(w) ? "بدون مكالمات" : "دقائق أقل من احتياجك";
-      return `<b class="fitcount">${n(f.good.length)} من ${n(total)}</b>${f.warn.map((w) => `<small class="fitwarn">! ${short(w)}</small>`).join("")}`;
-    }]);
+  const best = result.rankingSource
+    ? result.ranking.find(row => ids.includes(row.planId))?.planId
+    : undefined;
   render(
     `${btn("back", "→ الباقات", "", "link back")}<h2 class="ctitle">المقارنة</h2>
-    <div id="tradeoff"></div>
     <table class="cmp"><thead><tr><th></th>${ids.map((id) => `<th class="${id === best ? "best" : ""}">${id === best ? '<span class="best-tag">الأنسب لك</span>' : ""}${ad(P(id).name)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map(([label, f]) => `<tr><th>${label}</th>${ids.map((id) => `<td class="${id === best ? "best" : ""}">${f(P(id))}</td>`).join("")}</tr>`).join("")}</tbody></table>
-    ${known ? "" : `<p class="muted cmp-hint">نقدر نقول لك أي وحدة أنسب لك لو ${btn("questions", "جاوبت أسئلة سريعة", "", "link")}.</p>`}`,
+    <tbody>${rows.map(([label, f]) => `<tr><th>${label}</th>${ids.map((id) => `<td class="${id === best ? "best" : ""}">${f(P(id))}</td>`).join("")}</tr>`).join("")}</tbody></table`,
   );
 }
 
 function start() {
   active = true;
-  session.setAnswers(answers);
   track("session_start", { device: matchMedia("(max-width:700px)").matches ? "mobile" : "desktop" });
   list();
 }
@@ -766,44 +712,28 @@ document.addEventListener("click", (e) => {
     el("tab-explain").hidden = v !== "explain";
     return;
   }
-  if (a === "questions") {
-    answers = [];
-    session.setAnswers(answers);
-    track("questions_restarted");
-    ask(questions[0]);
-  } else if (a === "answer") {
-    const o = question.options.find((x) => x.id === v)!;
-    answers = [...answers, { question_id: question.id, option_id: v }];
-    session.setAnswers(answers);
-    track("question_answered", { question_id: question.id, option_id: v, seconds: Math.round((Date.now() - entered) / 100) / 10 });
-    if (o.next) ask(Q(o.next));
-    else list();
-  } else if (a === "backq") {
-    const last = answers.at(-1)!;
-    answers = answers.slice(0, -1);
-    session.setAnswers(answers);
-    track("question_back", { question_id: last.question_id });
-    ask(Q(last.question_id));
-  } else if (a === "skip") {
-    track("questions_skipped", { question_id: question.id });
-    list();
-  } else if (a === "open") {
+  if (a === "open") {
     listScroll = phone.scrollTop;
     selected = v;
     seenCards.add(selected);
     position = Number(t.dataset.pos);
     screen = "plan_detail";
-    entered = Date.now();
     section = "";
     why = false;
     track("plan_opened", meta());
+    detailDwell = observePlanDetail(meta(), refreshDetailRanking);
     detail();
   } else if (a === "tradeoff") {
-    if (!tradeoff || (v !== "saving" && v !== "data") || tradeoffPriority === v) return;
+    if (!tradeoff || tradeoffDismissed || tradeoffPriority || (v !== "saving" && v !== "data")) return;
     tradeoffPriority = v;
-    track("tradeoff_selected", { priority: v, plan_id: tradeoff[v].id, alternative_id: tradeoff[v === "saving" ? "data" : "saving"].id });
+    track("tradeoff_selected", { question: tradeoff.question, priority: v, plan_id: tradeoff[v].id, alternative_id: tradeoff[v === "saving" ? "data" : "saving"].id });
     if (screen === "list" && sort === "match") populatePlans(false);
-    document.querySelector<HTMLElement>('#tradeoff [aria-pressed="true"]')?.focus({ preventScroll: true });
+    el("store").focus({ preventScroll: true });
+  } else if (a === "tradeoff-skip") {
+    if (!tradeoff || tradeoffDismissed || tradeoffPriority) return;
+    tradeoffDismissed = true;
+    track("tradeoff_skipped", { question: tradeoff.question, plan_ids: [tradeoff.saving.id, tradeoff.data.id] });
+    el("store").focus({ preventScroll: true });
   } else if (a === "section") {
     section = section === v ? "" : v;
     track(section ? "plan_detail_opened" : "section_closed", { ...meta(), section: v });
@@ -875,8 +805,6 @@ document.addEventListener("click", (e) => {
   } else if (a === "reset") {
     end();
     session = createSession();
-    answers = [];
-    question = questions[0];
     selected = "";
     filter = "الكل";
     sort = "match";
@@ -892,6 +820,7 @@ document.addEventListener("click", (e) => {
     impact = null;
     tradeoff = undefined;
     tradeoffPriority = undefined;
+    tradeoffDismissed = false;
     history = [];
     result = scoreSession([], [], catalog);
     start();

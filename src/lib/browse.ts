@@ -1,5 +1,46 @@
 import type { Payload } from "./persona/types";
 
+export function observePlanDetail(context: Payload, onFrame: () => void) {
+  const exposure_id = crypto.randomUUID();
+  let visibleSince = document.hidden ? undefined : performance.now();
+  let elapsed = 0;
+  let frame = 0;
+
+  const duration = () => elapsed + (visibleSince === undefined ? 0 : performance.now() - visibleSince);
+  const reading = () => ({ ...context, exposure_id, seconds: duration() / 1000 });
+
+  function pause() {
+    elapsed = duration();
+    visibleSince = undefined;
+    cancelAnimationFrame(frame);
+  }
+
+  function update() {
+    if (document.hidden) return;
+    onFrame();
+    frame = requestAnimationFrame(update);
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) pause();
+    else if (visibleSince === undefined) {
+      visibleSince = performance.now();
+      frame = requestAnimationFrame(update);
+    }
+  }
+
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  if (!document.hidden) frame = requestAnimationFrame(update);
+  return {
+    reading,
+    stop() {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      pause();
+      return reading();
+    },
+  };
+}
+
 export function observePlanCards(
   root: HTMLElement,
   visited: Set<string>,
