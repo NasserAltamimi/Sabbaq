@@ -2,7 +2,7 @@ import tree from "./data/questions.json" with { type: "json" };
 import inventory from "./data/catalog.json" with { type: "json" };
 import { scoreSession } from "./lib/persona/engine.js";
 import { behavioralEvents } from "./lib/persona/behavior.js";
-import { findTradeoff,               } from "./lib/persona/tradeoff.js";
+import { findTradeoff, isTradeoffSignal,               } from "./lib/persona/tradeoff.js";
 import { observePlanCards } from "./lib/browse.js";
 import { createSession } from "./lib/session.js";
 import { answerTree, radar, matchBars, confidenceLine, operatorInterest } from "./lib/charts.js";
@@ -125,8 +125,13 @@ el("app").innerHTML = `
     <section class="card"><h2>الأحداث وأثرها <code id="count"></code></h2><ol id="events" class="events"></ol></section>
   </article>
 </main>
+<dialog id="tradeoff-dialog" dir="rtl" aria-labelledby="tradeoff-dialog-title">
+  <div id="tradeoff-prompt"></div>
+  ${btn("tradeoff-dismiss", "كمّل تصفّح", "", "link", "autofocus")}
+</dialog>
 <div id="tip" role="tooltip"></div>`;
 const phone = el("phone");
+const tradeoffDialog = el("tradeoff-dialog")                     ;
 const tip = el("tip");
 document.addEventListener("mouseover", (e) => {
   const t = (e.target           ).closest?.("[data-tip]")                                   ;
@@ -160,7 +165,8 @@ function track(type        , payload          = {}) {
     previous = old;
   }
   result = next;
-  if (!tradeoff && (type === "plan_opened" || type === "compare_added")) {
+  const shouldCheckTradeoff = !tradeoff && isTradeoffSignal(type, payload);
+  if (shouldCheckTradeoff) {
     const eligible = new Set(result.ranking.map(row => row.planId));
     tradeoff = findTradeoff(session.events, catalog.filter(plan => eligible.has(plan.id)));
   }
@@ -168,6 +174,10 @@ function track(type        , payload          = {}) {
     history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
   dashboard();
   renderTradeoff();
+  if (shouldCheckTradeoff && tradeoff) {
+    el("tradeoff-prompt").innerHTML = tradeoffCard(tradeoff, "tradeoff-dialog-title");
+    tradeoffDialog.showModal();
+  }
 }
 
 /* ---------- لوحة الحكّام ---------- */
@@ -288,7 +298,10 @@ function renderTradeoff() {
   const state = tradeoffPriority ?? "ask";
   if (slot.dataset.state === state) return;
   slot.dataset.state = state;
-  const { saving, data } = tradeoff;
+  slot.innerHTML = tradeoffCard(tradeoff, "tradeoff-title");
+}
+
+function tradeoffCard({ saving, data }          , titleId        ) {
   const card = (plan      , priority                , label        , benefit        ) => {
     const chosen = tradeoffPriority === priority;
     return `<button class="tradeoff-option" data-action="tradeoff" data-value="${priority}" aria-pressed="${chosen}">
@@ -298,14 +311,14 @@ function renderTradeoff() {
       <b>${benefit}</b>
     </button>`;
   };
-  slot.innerHTML = `<section class="tradeoff" aria-labelledby="tradeoff-title">
-    <h2 id="tradeoff-title">وش الأهم لك؟</h2>
+  return `<section class="tradeoff" aria-labelledby="${titleId}">
+    <h2 id="${titleId}">وش الأهم لك؟</h2>
     <p>مدة كل باقة ${n(saving.days)} يوم.${saving.approx || data.approx ? " فرق السعر تقريبي." : ""} اختر بين التوفير والبيانات الإضافية.</p>
     <div class="tradeoff-options">
       ${card(saving, "saving", "أبي أوفّر", `وفّر ${money(data.price - saving.price)} ريال`)}
       ${card(data, "data", "أبي بيانات أكثر", `+${n(data.gb - saving.gb)} جيجا مقابل ${money(data.price - saving.price)} ريال زيادة`)}
     </div>
-    <p class="tradeoff-status" role="status">${tradeoffPriority ? `ترشيحك الأول الحين ${tradeoff[tradeoffPriority].name} حسب اختيارك.` : ""}</p>
+    <p class="tradeoff-status" role="status">${tradeoffPriority ? `ترشيحك الأول الحين ${(tradeoffPriority === "saving" ? saving : data).name} حسب اختيارك.` : ""}</p>
   </section>`;
 }
 
@@ -504,9 +517,12 @@ document.addEventListener("click", (e) => {
     why = false;
     track("plan_opened", meta());
     detail();
+  } else if (a === "tradeoff-dismiss") {
+    tradeoffDialog.close();
   } else if (a === "tradeoff") {
     if (!tradeoff || (v !== "saving" && v !== "data") || tradeoffPriority === v) return;
     tradeoffPriority = v;
+    if (tradeoffDialog.open) tradeoffDialog.close();
     track("tradeoff_selected", { priority: v, plan_id: tradeoff[v].id, alternative_id: tradeoff[v === "saving" ? "data" : "saving"].id });
     if (screen === "list" && sort === "match") populatePlans(false);
     document.querySelector             ('#tradeoff [aria-pressed="true"]')?.focus({ preventScroll: true });

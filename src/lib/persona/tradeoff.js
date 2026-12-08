@@ -2,33 +2,34 @@
 
                                                     
 
-const considerationEvents = new Set(["plan_opened", "compare_added"]);
+export function isTradeoffSignal(type        , payload                         ) {
+  return type === "plan_opened" || type === "compare_added" || type === "plan_card_revisited"
+    || (type === "plan_card_dwell" && Number(payload.seconds) >= 4);
+}
 
 export function findTradeoff(events                , plans        )                       {
   const latestEvent = events.at(-1);
   if (!latestEvent) return;
   const earliest = Date.parse(latestEvent.ts) - 5 * 60_000;
   const eligible = new Map(plans.map(plan => [plan.id, plan]));
-  const opened = new Set        ();
-  const compared = new Set        ();
+  const examined = new Set        ();
+  const considered = new Map              ();
   for (const event of events) {
     if (Date.parse(event.ts) < earliest) continue;
     const id = String(event.payload.plan_id);
-    if (event.type === "plan_opened") opened.add(id);
-    if (event.type === "compare_added") compared.add(id);
-    if (event.type === "compare_removed") compared.delete(id);
-  }
-
-  const considered = new Map              ();
-  for (const event of [...events].reverse()) {
-    if (Date.parse(event.ts) < earliest || !considerationEvents.has(event.type)) continue;
-    const id = String(event.payload.plan_id);
     const plan = eligible.get(id);
-    if (plan && (opened.has(id) || compared.has(id))) considered.set(id, plan);
-    if (considered.size === 6) break;
+    if (!plan) continue;
+    if (event.type === "compare_removed") {
+      if (!examined.has(id)) considered.delete(id);
+      continue;
+    }
+    if (!isTradeoffSignal(event.type, event.payload)) continue;
+    if (event.type !== "compare_added") examined.add(id);
+    considered.delete(id);
+    considered.set(id, plan);
   }
 
-  const options = [...considered.values()];
+  const options = [...considered.values()].slice(-6).reverse();
   for (const [index, first] of options.entries()) {
     for (const second of options.slice(index + 1)) {
       if (first.days !== second.days || (first.kind ?? "prepaid") !== (second.kind ?? "prepaid")) continue;
