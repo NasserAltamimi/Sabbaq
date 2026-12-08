@@ -2,7 +2,7 @@ import "./style.css";
 import inventory from "./data/catalog.json";
 import { scoreSession } from "./lib/persona/engine";
 import { behavioralEvents } from "./lib/persona/behavior";
-import { findTradeoff, type Tradeoff, type TradeoffPriority } from "./lib/persona/tradeoff";
+import { findTradeoff, questionSignals, type Tradeoff, type TradeoffPriority } from "./lib/persona/tradeoff";
 import { observePlanCards, observePlanDetail } from "./lib/browse";
 import { createSession } from "./lib/session";
 import { radar, confidenceLine, operatorInterest } from "./lib/charts";
@@ -269,7 +269,7 @@ function track(type: string, payload: Payload = {}) {
   if (type === "plan_impression" || type === "plan_card_view_ended") return;
   const events = scoringEvents();
   updateRanking(scoreSession([], events, catalog), type, payload);
-  if (behavioralEvents.has(type)) maybeAsk(events, String(payload.plan_id ?? ""), eventScreen);
+  if (questionSignals.has(type)) maybeAsk(events, String(payload.plan_id ?? ""), eventScreen);
   if (!quiet.has(type) && type !== "section_closed")
     history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
   dashboard();
@@ -289,8 +289,9 @@ function scoringEvents(): TrackedEvent[] {
 }
 
 function maybeAsk(events: TrackedEvent[], planId: string, eventScreen: string) {
-  if (tradeoff || !result.rankingSource) return false;
-  tradeoff = findTradeoff(result.ranking.map(row => P(row.planId)), events, planId);
+  if (tradeoff) return false;
+  const excluded = new Set(result.excluded.map(row => row.planId));
+  tradeoff = findTradeoff(catalog.filter(plan => !excluded.has(plan.id)), events, planId);
   if (!tradeoff) return false;
   session.track("tradeoff_shown", eventScreen, {
     question: tradeoff.question,
