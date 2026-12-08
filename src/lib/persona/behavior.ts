@@ -4,7 +4,7 @@ import purchaseModel from "../../data/retailrocket-ranker.json";
 import telecomModel from "../../data/telecom-choice-ranker.json";
 import type { Plan, Ranking, TrackedEvent } from "./types";
 
-type Tree = [number[], number[], number[], number[], number[]];
+export type Tree = [number[], number[], number[], number[], number[]];
 const catalogTrees = model.trees as Tree[];
 const purchaseTrees = purchaseModel.trees as Tree[];
 const telecomTrees = telecomModel.trees as Tree[];
@@ -15,7 +15,7 @@ export function predictMargin(features: number[]) {
   return margin(features, catalogTrees, model.baseScore);
 }
 
-function margin(features: number[], trees: Tree[], baseScore: number) {
+export function margin(features: number[], trees: Tree[], baseScore: number) {
   let score = Math.fround(baseScore);
   for (const [left, right, feature, value, missingLeft] of trees) {
     let node = 0;

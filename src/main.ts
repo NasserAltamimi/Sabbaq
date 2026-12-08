@@ -2,11 +2,11 @@ import "./style.css";
 import inventory from "./data/catalog.json";
 import { scoreSession } from "./lib/persona/engine";
 import { behavioralEvents } from "./lib/persona/behavior";
-import { findTradeoff, type Tradeoff } from "./lib/persona/tradeoff";
+import { findTradeoff, type Tradeoff, type TradeoffPriority } from "./lib/persona/tradeoff";
 import { observePlanCards, observePlanDetail } from "./lib/browse";
 import { createSession } from "./lib/session";
 import { radar, confidenceLine, operatorInterest } from "./lib/charts";
-import { readable, type Plan, type Payload, type SessionScore } from "./lib/persona/types";
+import { readable, type Plan, type Payload, type SessionScore, type TrackedEvent } from "./lib/persona/types";
 
 const catalog = inventory as unknown as Plan[];
 const P = (id: string) => catalog.find((p) => p.id === id)!;
@@ -95,7 +95,7 @@ let lastChange = "";
 type Impact = { what: string; plan: string; from: number; to: number; entered: number; range?: string };
 let impact: Impact | null = null;
 let tradeoff: Tradeoff | undefined;
-let tradeoffPriority: keyof Tradeoff | undefined;
+let tradeoffPriority: TradeoffPriority | undefined;
 let tradeoffDismissed = false;
 const seenCards = new Set<string>();
 let selected = "";
@@ -126,7 +126,7 @@ const explainHtml = `
       <li class="flow-step">
         <div class="flow-node"><span class="flow-ico"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.9-2.5L4.3 15a1.5 1.5 0 0 1 2.4-1.8L9 15.5"/><path d="M5 5l-1.5-1.5M8.5 2.5V1M3 8.5H1.5"/></svg></span><span class="flow-no">١</span></div>
         <h3>نلتقط الإشارات</h3>
-        <p>نبدأ بالتصفّح. إذا تفاعل العميل مع باقتين فيها فرق بالسعر والبيانات، يظهر سؤال اختياري عن الأولوية.</p>
+        <p>نبدأ بالتصفّح. نموذج متدرّب على جلسات محاكاة يختار متى يسأل عن التوفير أو البيانات، أو يترك العميل يكمل.</p>
         <div class="flow-ex"><small>مثال</small>توقف ٤ ثوانٍ عند «سوا فليكس ٦٥»</div>
       </li>
       <li class="flow-step">
@@ -267,31 +267,41 @@ function track(type: string, payload: Payload = {}) {
   const eventScreen = type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen;
   session.track(type, eventScreen, payload);
   if (type === "plan_impression" || type === "plan_card_view_ended") return;
-  updateRanking(scoreCurrentSession(), type, payload);
-  if (!tradeoff && result.rankingSource && behavioralEvents.has(type)) {
-    tradeoff = findTradeoff(result.ranking.map(row => P(row.planId)), session.events, String(payload.plan_id ?? ""));
-    if (tradeoff) session.track("tradeoff_shown", eventScreen, { plan_ids: [tradeoff.saving.id, tradeoff.data.id] });
-  }
+  const events = scoringEvents();
+  updateRanking(scoreSession([], events, catalog), type, payload);
+  if (behavioralEvents.has(type)) maybeAsk(events, String(payload.plan_id ?? ""), eventScreen);
   if (!quiet.has(type) && type !== "section_closed")
     history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
   dashboard();
   renderTradeoff();
 }
 
-function scoreCurrentSession() {
+function scoringEvents(): TrackedEvent[] {
   const reading = detailDwell?.reading();
-  return scoreSession([], reading ? [...session.events, {
+  return reading ? [...session.events, {
     session_id: session.session_id,
     seq: session.events.length + 1,
     ts: new Date().toISOString(),
     type: "plan_dwell",
     screen: "plan_detail",
     payload: reading,
-  }] : session.events, catalog);
+  }] : session.events;
+}
+
+function maybeAsk(events: TrackedEvent[], planId: string, eventScreen: string) {
+  if (tradeoff || !result.rankingSource) return false;
+  tradeoff = findTradeoff(result.ranking.map(row => P(row.planId)), events, planId);
+  if (!tradeoff) return false;
+  session.track("tradeoff_shown", eventScreen, {
+    question: tradeoff.question,
+    plan_ids: [tradeoff.saving.id, tradeoff.data.id],
+  });
+  return true;
 }
 
 function refreshDetailRanking() {
-  const next = scoreCurrentSession();
+  const events = scoringEvents();
+  const next = scoreSession([], events, catalog);
   const changed = next.priceInterest?.center !== result.priceInterest?.center
     || next.ranking.slice(0, 6).some((row, i) => {
       const displayed = result.ranking[i];
@@ -300,8 +310,10 @@ function refreshDetailRanking() {
     });
   if (changed) {
     updateRanking(next, "plan_dwell", meta());
-    dashboard();
   } else result = next;
+  const asked = maybeAsk(events, selected, screen);
+  if (changed || asked) dashboard();
+  if (asked) renderTradeoff();
 }
 
 function updateRanking(next: SessionScore, type: string, payload: Payload) {
@@ -438,7 +450,7 @@ function dashboard() {
   el("tradeoff-activity").textContent = tradeoffPriority === "saving" ? "اختار التوفير."
     : tradeoffPriority === "data" ? "اختار بيانات أكثر."
     : tradeoffDismissed ? "تخطّى سؤال المفاضلة."
-    : tradeoff ? "عرضت سؤال التوفير أو البيانات بعد ما تفاعل مع باقتين."
+    : tradeoff ? `النموذج اختار يسأل عن ${tradeoff.question === "saving" ? "التوفير" : "البيانات"}.`
     : "أنتظر تفاعلًا يوضح مفاضلة بين باقتين.";
   el("radar").innerHTML = radar(result.traits);
   el("line").innerHTML = confidenceLine(history);
@@ -519,8 +531,8 @@ function renderTradeoff() {
     : tradeoffCard(tradeoff, "tradeoff-title");
 }
 
-function tradeoffCard({ saving, data }: Tradeoff, titleId: string) {
-  const card = (plan: Plan, priority: keyof Tradeoff, label: string, benefit: string) => {
+function tradeoffCard({ saving, data, question }: Tradeoff, titleId: string) {
+  const card = (plan: Plan, priority: TradeoffPriority, label: string, benefit: string) => {
     return `<button class="tradeoff-option" data-action="tradeoff" data-value="${priority}">
       <span class="tradeoff-option-label">${label}</span>
       <strong>${ad(plan.name)}</strong>
@@ -529,7 +541,7 @@ function tradeoffCard({ saving, data }: Tradeoff, titleId: string) {
     </button>`;
   };
   return `<section class="tradeoff" aria-labelledby="${titleId}">
-    <h2 id="${titleId}">وش يهمك أكثر في الباقتين؟</h2>
+    <h2 id="${titleId}">${question === "saving" ? "يهمّك توفر في سعر الباقة؟" : "تحتاج بيانات أكثر؟"}</h2>
     <p>تصفّحت خيارين يختلفون بالسعر والبيانات.</p>
     <div class="tradeoff-options">
       ${card(saving, "saving", "أبي أوفّر", `وفّر ${money(data.price - saving.price)} ريال`)}
@@ -714,13 +726,13 @@ document.addEventListener("click", (e) => {
   } else if (a === "tradeoff") {
     if (!tradeoff || tradeoffDismissed || tradeoffPriority || (v !== "saving" && v !== "data")) return;
     tradeoffPriority = v;
-    track("tradeoff_selected", { priority: v, plan_id: tradeoff[v].id, alternative_id: tradeoff[v === "saving" ? "data" : "saving"].id });
+    track("tradeoff_selected", { question: tradeoff.question, priority: v, plan_id: tradeoff[v].id, alternative_id: tradeoff[v === "saving" ? "data" : "saving"].id });
     if (screen === "list" && sort === "match") populatePlans(false);
     el("store").focus({ preventScroll: true });
   } else if (a === "tradeoff-skip") {
     if (!tradeoff || tradeoffDismissed || tradeoffPriority) return;
     tradeoffDismissed = true;
-    track("tradeoff_skipped", { plan_ids: [tradeoff.saving.id, tradeoff.data.id] });
+    track("tradeoff_skipped", { question: tradeoff.question, plan_ids: [tradeoff.saving.id, tradeoff.data.id] });
     el("store").focus({ preventScroll: true });
   } else if (a === "section") {
     section = section === v ? "" : v;
