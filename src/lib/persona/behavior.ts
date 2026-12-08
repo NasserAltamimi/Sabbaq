@@ -1,10 +1,10 @@
 import model from "../../data/xgboost-ranker.json";
-import clickstreamModel from "../../data/clickstream-ranker.json";
+import purchaseModel from "../../data/retailrocket-ranker.json";
 import type { Plan, Ranking, TrackedEvent } from "./types";
 
 type Tree = [number[], number[], number[], number[], number[]];
 const catalogTrees = model.trees as Tree[];
-const clickTrees = clickstreamModel.trees as Tree[];
+const purchaseTrees = purchaseModel.trees as Tree[];
 
 // rank:ndcg uses the untransformed margin. XGBoost's numeric splits and
 // accumulation are float32, including each leaf contribution.
@@ -28,20 +28,39 @@ function margin(features: number[], trees: Tree[], baseScore: number) {
 
 function clickstreamAdjustment(events: TrackedEvent[], recent: Engagement[]) {
   const adjustments = new Map<string, number>();
-  const opens = events.filter(event => event.type === "plan_opened");
   const candidates = recent.filter(entry => entry.opened > 0);
-  if (opens.length < 3 || candidates.length < 2) return adjustments;
+  if (candidates.length < 2) return adjustments;
 
-  const prices = candidates.map(entry => entry.plan.price).sort((a, b) => a - b);
-  const middle = Math.floor(prices.length / 2);
-  const center = prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2;
-  const predictions = candidates.map(entry => {
-    let last = opens.length - 1;
-    while (last >= 0 && opens[last].payload.plan_id !== entry.plan.id) last--;
-    const features = [Math.min(8, entry.opened), Math.min(12, opens.length - last - 1),
-      Math.min(1, Math.abs(entry.plan.price - center) / Math.max(center, 1)), Math.min(12, opens.length)];
-    return { id: entry.plan.id, score: margin(features, clickTrees, clickstreamModel.baseScore) };
+  const history = new Map<string, { count: number; first: number; last: number; position: number }>();
+  let total = 0;
+  let latest = 0;
+  for (const event of events) {
+    if (event.type !== "plan_opened") continue;
+    const time = Date.parse(event.ts) / 1000;
+    if (!Number.isFinite(time)) continue;
+    if (time - latest > 1800) {
+      history.clear();
+      total = 0;
+    }
+    const id = String(event.payload.plan_id);
+    const previous = history.get(id);
+    history.set(id, { count: (previous?.count ?? 0) + 1, first: previous?.first ?? time, last: time, position: total });
+    total++;
+    latest = time;
+  }
+  const predictions = candidates.flatMap(({ plan }) => {
+    const view = history.get(plan.id);
+    if (!view) return [];
+    const features = [
+      Math.min(8, view.count),
+      Math.min(12, total - 1 - view.position),
+      Math.min(12, total),
+      Math.log1p(Math.min(1800, latest - view.last)),
+      Math.log1p(Math.min(1800, view.last - view.first)),
+    ];
+    return [{ id: plan.id, score: margin(features, purchaseTrees, purchaseModel.baseScore) }];
   });
+  if (predictions.length < 2) return adjustments;
   const mean = predictions.reduce((sum, prediction) => sum + prediction.score, 0) / predictions.length;
   // Cross-domain clicks are supporting evidence. Keep the contribution bounded
   // so the catalog ranker retains control over dwell, comparison and data fit.

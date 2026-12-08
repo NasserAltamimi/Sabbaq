@@ -133,11 +133,26 @@ def train(groups, split_at, uci_model, include_cart):
     return ranker, results
 
 
+def export_browse_model(ranker, evaluation, path):
+    learner = json.loads(ranker.get_booster().save_raw(raw_format="json"))["learner"]
+    keys = ("left_children", "right_children", "split_indices", "split_conditions", "default_left")
+    trees = learner["gradient_booster"]["model"]["trees"]
+    model = {
+        "baseScore": float(learner["learner_model_param"]["base_score"].strip("[]")),
+        "trees": [[tree[key] for key in keys] for tree in trees],
+        "source": evaluation["dataset"],
+        "license": evaluation["license"],
+        "trainingSessions": evaluation["before_first_cart_or_purchase"]["train_sessions"],
+    }
+    path.write_text(json.dumps(model, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--uci-model", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--browser-model", type=Path)
     args = parser.parse_args()
     histories, totals = purchase_histories(args.archive)
     pre_cart, pre_purchase = make_groups(histories)
@@ -158,6 +173,8 @@ def main():
     (args.output / "metrics.json").write_text(json.dumps(evaluation, indent=2) + "\n", encoding="utf-8")
     model.save_model(args.output / "before-cart.ubj")
     cart_model.save_model(args.output / "with-cart.ubj")
+    if args.browser_model:
+        export_browse_model(model, evaluation, args.browser_model)
     print(json.dumps(evaluation, indent=2))
 
 
