@@ -6,6 +6,7 @@ export type Plan = {
   price: number;
   gb: number;
   days: number;
+  kind?: "prepaid" | "data";
   calls: string;
   international: string;
   social: string;

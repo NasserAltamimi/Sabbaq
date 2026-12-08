@@ -298,5 +298,229 @@
       "ميزانية_متوسطة": 0,
       "ميزانية_مرنة": 1
     }
+  },
+  {
+    "id": "sl74",
+    "name": "سلام سولو 74",
+    "operator": "سلام",
+    "price": 85.68,
+    "gb": 20,
+    "days": 30,
+    "kind": "prepaid",
+    "calls": "450 دقيقة محلية",
+    "social": "20 جيجا سوشل",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/prepaid/solo-plans/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_متوسطة": 1,
+      "مكالمات_محلية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sl99",
+    "name": "سلام سولو 99",
+    "operator": "سلام",
+    "price": 113.85,
+    "gb": 35,
+    "days": 30,
+    "kind": "prepaid",
+    "calls": "1000 دقيقة محلية",
+    "social": "سوشل غير محدود",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/prepaid/solo-plans/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1,
+      "مكالمات_محلية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sl149",
+    "name": "سلام سولو 149",
+    "operator": "سلام",
+    "price": 171.35,
+    "gb": 59,
+    "days": 30,
+    "kind": "prepaid",
+    "calls": "مكالمات محلية غير محدودة",
+    "social": "سوشل غير محدود",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/prepaid/solo-plans/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1,
+      "مكالمات_محلية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sl179",
+    "name": "سلام سولو 179",
+    "operator": "سلام",
+    "price": 206.43,
+    "gb": 79,
+    "days": 30,
+    "kind": "prepaid",
+    "calls": "مكالمات محلية غير محدودة",
+    "social": "سوشل غير محدود",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/prepaid/solo-plans/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1,
+      "مكالمات_محلية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sl199",
+    "name": "سلام سولو 199",
+    "operator": "سلام",
+    "price": 228.85,
+    "gb": 80,
+    "days": 30,
+    "kind": "prepaid",
+    "calls": "1800 دقيقة محلية",
+    "social": "سوشل غير محدود",
+    "international": "100 دقيقة دولية وفق الشروط",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/prepaid/solo-plans/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1,
+      "مكالمات_محلية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sld35",
+    "name": "سلام بيانات 35 جيجا",
+    "operator": "سلام",
+    "price": 109.25,
+    "gb": 35,
+    "days": 30,
+    "kind": "data",
+    "calls": "بدون مكالمات",
+    "social": "40 جيجا سوشل",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/data-sim/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sld30",
+    "name": "سلام بيانات 30 جيجا",
+    "operator": "سلام",
+    "price": 115,
+    "gb": 30,
+    "days": 30,
+    "kind": "data",
+    "calls": "بدون مكالمات",
+    "social": "50 جيجا سوشل",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/data-sim/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sld75",
+    "name": "سلام بيانات 75 جيجا",
+    "operator": "سلام",
+    "price": 132.25,
+    "gb": 75,
+    "days": 30,
+    "kind": "data",
+    "calls": "بدون مكالمات",
+    "social": "راجع شروط المشغّل",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/data-sim/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1
+    }
+  },
+  {
+    "id": "sld50",
+    "name": "سلام بيانات 50 جيجا",
+    "operator": "سلام",
+    "price": 149.5,
+    "gb": 50,
+    "days": 30,
+    "kind": "data",
+    "calls": "بدون مكالمات",
+    "social": "50 جيجا سوشل",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/data-sim/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1,
+      "سوشل": 1
+    }
+  },
+  {
+    "id": "sld100",
+    "name": "سلام بيانات 100 جيجا",
+    "operator": "سلام",
+    "price": 172.5,
+    "gb": 100,
+    "days": 30,
+    "kind": "data",
+    "calls": "بدون مكالمات",
+    "social": "راجع شروط المشغّل",
+    "international": "راجع شروط المشغّل",
+    "note": "",
+    "url": "https://salam.sa/dxp/en/consumer/mobile/data-sim/",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_عالية": 1
+    }
+  },
+  {
+    "id": "rbsmart",
+    "name": "ريد بُل مزاجي سمارت",
+    "operator": "ريد بُل",
+    "price": 86.25,
+    "gb": 25,
+    "days": 28,
+    "kind": "prepaid",
+    "calls": "400 دقيقة محلية",
+    "social": "سوشل غير محدود",
+    "international": "راجع شروط المشغّل",
+    "note": "السعر الأساسي الظاهر في مصدر الباقة قبل الخصم المؤقت.",
+    "url": "https://soob.sa/plans/plans-mazaji-smart-prepaid",
+    "audience": "resident",
+    "approx": false,
+    "traits": {
+      "بيانات_متوسطة": 1,
+      "مكالمات_محلية": 1,
+      "سوشل": 1
+    }
   }
 ]

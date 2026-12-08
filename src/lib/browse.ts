@@ -10,6 +10,7 @@ export function observePlanCards(
   let timers: number[] = [];
   let scrolled = false;
   let frame = 0;
+  let pointerX: number | undefined;
 
   function focusedCard() {
     const viewport = root.getBoundingClientRect();
@@ -19,7 +20,8 @@ export function observePlanCards(
     for (const card of visible.keys()) {
       const box = card.getBoundingClientRect();
       const coverage = Math.min(box.bottom, viewport.bottom) - Math.max(box.top, viewport.top);
-      const distance = Math.abs((box.top + box.bottom) / 2 - center);
+      const across = pointerX === undefined ? 0 : Math.max(box.left - pointerX, pointerX - box.right, 0);
+      const distance = Math.abs((box.top + box.bottom) / 2 - center) + across * 0.35;
       if (coverage >= box.height * 0.65 && distance < nearest) {
         nearest = distance;
         best = card;
@@ -54,6 +56,8 @@ export function observePlanCards(
 
   const schedule = () => { if (!frame) frame = requestAnimationFrame(updateFocus); };
   const onScroll = () => { scrolled = true; schedule(); };
+  const onPointer = (event: MouseEvent) => { pointerX = event.clientX; schedule(); };
+  const onLeave = () => { pointerX = undefined; schedule(); };
   function endExposure(card: HTMLElement) {
     const entry = visible.get(card);
     if (!entry) return;
@@ -85,9 +89,15 @@ export function observePlanCards(
 
   root.querySelectorAll<HTMLElement>(".plan").forEach(card => observer.observe(card));
   root.addEventListener("scroll", onScroll, { passive: true });
+  root.addEventListener("wheel", onPointer, { passive: true });
+  root.addEventListener("pointermove", onPointer, { passive: true });
+  root.addEventListener("pointerleave", onLeave);
   document.addEventListener("visibilitychange", schedule);
   return () => {
     root.removeEventListener("scroll", onScroll);
+    root.removeEventListener("wheel", onPointer);
+    root.removeEventListener("pointermove", onPointer);
+    root.removeEventListener("pointerleave", onLeave);
     document.removeEventListener("visibilitychange", schedule);
     observer.disconnect();
     cancelAnimationFrame(frame);
