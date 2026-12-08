@@ -8,7 +8,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 export function answerTree(questions: Question[], answers: Answer[], currentId: string | null): string {
   const Q = (id: string) => questions.find((q) => q.id === id)!;
-  const W = 640;
+  const W = 780;
   const rowH = 132;
   const levels: { q: Question; chosen?: string }[] = [];
   let q: Question | undefined = questions[0];
@@ -27,7 +27,7 @@ export function answerTree(questions: Question[], answers: Answer[], currentId: 
     const qx = W / 2;
     const isCurrent = lv.q.id === currentId;
     const opts = lv.q.options;
-    const span = Math.min(W - 150, opts.length * 180);
+    const span = Math.min(W - 200, opts.length * 200);
     const step = opts.length > 1 ? span / (opts.length - 1) : 0;
     const start = W / 2 + span / 2;
     opts.forEach((o, i) => {
@@ -39,7 +39,7 @@ export function answerTree(questions: Question[], answers: Answer[], currentId: 
       if (lit && o.next) links += `<path class="link lit" d="M${ox},${oy + 14} C${ox},${oy + 44} ${W / 2},${qy + rowH - 36} ${W / 2},${qy + rowH - 16}"/>`;
       const tip = o.next ? "يودّي إلى: " + Q(o.next).text : "آخر سؤال في هذا الفرع";
       const traits = Object.entries(o.traits).map(([k, v]) => "+" + ar(v) + " " + k.replaceAll("_", " ")).join("، ");
-      const w = Math.max(70, o.label.length * 8 + 26);
+      const w = Math.max(64, o.label.length * 7 + 22);
       nodes += `<g class="opt ${lit ? "lit" : dim ? "dim" : "open"}" data-tip="${esc(o.label + " — " + tip + (traits ? " · " + traits : ""))}">
         <rect x="${ox - w / 2}" y="${oy - 14}" width="${w}" height="28" rx="14"/>
         <text x="${ox}" y="${oy + 5}" text-anchor="middle">${esc(o.label)}</text></g>`;

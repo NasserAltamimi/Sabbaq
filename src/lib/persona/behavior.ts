@@ -38,7 +38,9 @@ function monthlyData(plan: Plan) {
 }
 
 function telecomCallTier(calls: string) {
-  if (calls.includes("غير محدودة") || calls.includes("غير محدود")) return 3;
+  // «غير محدود داخل الشبكة» مع دقائق محدودة لباقي الشبكات ما تُحسب غير محدودة
+  if (calls.includes("مكالمات محلية غير محدودة")) return 3;
+  if (calls.includes("مشمولة")) return 2;
   const minutes = Number(calls.match(/[0-9]+/)?.[0]) || 0;
   return minutes >= 500 ? 2 : minutes > 0 ? 1 : 0;
 }
