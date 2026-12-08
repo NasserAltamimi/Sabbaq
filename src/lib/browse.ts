@@ -1,5 +1,56 @@
 import type { Payload } from "./persona/types";
 
+export function observePlanDetail(context: Payload, emit: (type: string, payload: Payload) => void) {
+  const exposure_id = crypto.randomUUID();
+  const milestones = [1500, 4000, 8000, 16000, 30000];
+  let visibleSince = document.hidden ? undefined : performance.now();
+  let elapsed = 0;
+  let reported = 0;
+  let timer: number | undefined;
+
+  const total = () => elapsed + (visibleSince === undefined ? 0 : performance.now() - visibleSince);
+
+  function report() {
+    const seconds = Math.min(30, Math.round(total() / 100) / 10);
+    if (seconds <= reported) return;
+    reported = seconds;
+    emit("plan_dwell", { ...context, exposure_id, seconds });
+  }
+
+  function schedule() {
+    window.clearTimeout(timer);
+    const next = milestones.find(ms => ms > reported * 1000);
+    if (visibleSince === undefined || next === undefined) return;
+    timer = window.setTimeout(() => {
+      if (document.hidden) return;
+      report();
+      schedule();
+    }, Math.max(1, next - total()));
+  }
+
+  function pause() {
+    elapsed = total();
+    visibleSince = undefined;
+    window.clearTimeout(timer);
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) pause();
+    else {
+      visibleSince = performance.now();
+      schedule();
+    }
+  }
+
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  schedule();
+  return () => {
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    pause();
+    report();
+  };
+}
+
 export function observePlanCards(
   root: HTMLElement,
   visited: Set<string>,

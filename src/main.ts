@@ -3,7 +3,7 @@ import inventory from "./data/catalog.json";
 import { scoreSession } from "./lib/persona/engine";
 import { behavioralEvents } from "./lib/persona/behavior";
 import { findTradeoff, type Tradeoff } from "./lib/persona/tradeoff";
-import { observePlanCards } from "./lib/browse";
+import { observePlanCards, observePlanDetail } from "./lib/browse";
 import { createSession } from "./lib/session";
 import { radar, confidenceLine, operatorInterest } from "./lib/charts";
 import { readable, type Plan, type Payload, type SessionScore } from "./lib/persona/types";
@@ -89,7 +89,6 @@ const quiet = new Set(["plan_impression", "plan_card_view_ended", "scroll_depth"
 
 let session = createSession();
 let screen = "list";
-let entered = 0;
 let result: SessionScore = scoreSession([], [], catalog);
 let previous: string[] = [];
 let lastChange = "";
@@ -112,6 +111,7 @@ const compare = new Set<string>();
 const saved = new Set<string>();
 const comparePositions = new Map<string, number>();
 let stopObserving: (() => void) | undefined;
+let stopDetailDwell: (() => void) | undefined;
 let depths = new Set<number>();
 let active = true;
 
@@ -613,7 +613,9 @@ function detail() {
 }
 
 function dwell() {
-  if (screen === "plan_detail") track("plan_dwell", { ...meta(), seconds: Math.round((Date.now() - entered) / 100) / 10 });
+  const stop = stopDetailDwell;
+  stopDetailDwell = undefined;
+  stop?.();
 }
 
 function compareView() {
@@ -675,10 +677,10 @@ document.addEventListener("click", (e) => {
     seenCards.add(selected);
     position = Number(t.dataset.pos);
     screen = "plan_detail";
-    entered = Date.now();
     section = "";
     why = false;
     track("plan_opened", meta());
+    stopDetailDwell = observePlanDetail(meta(), track);
     detail();
   } else if (a === "tradeoff") {
     if (!tradeoff || tradeoffDismissed || tradeoffPriority || (v !== "saving" && v !== "data")) return;
