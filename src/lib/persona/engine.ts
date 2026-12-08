@@ -1,6 +1,7 @@
 import questionData from "../../data/questions.json";
 import eventData from "../../data/event-weights.json";
 import { rankBehavior } from "./behavior";
+import { prioritizeTradeoff } from "./tradeoff";
 import {
   readable,
   type Answer,
@@ -136,7 +137,7 @@ export function scoreSession(answers: Answer[], events: TrackedEvent[], catalog:
   const learned = rankBehavior(events, catalog, eligible);
   const persona = personaOf(traits, answers, signals + (learned?.evidence ?? 0));
   return {
-    traits, ranking: learned?.ranking ?? ranking, excluded, impacts, explanations,
+    traits, ranking: prioritizeTradeoff(learned?.ranking ?? ranking, events), excluded, impacts, explanations,
     persona: learned && !answers.length
       ? { ...persona, title: "اهتمام يتشكّل من تصفّحك", description: "ترتيب الباقات يتحدّث مع الإشارات الجديدة في هالجلسة." }
       : persona,

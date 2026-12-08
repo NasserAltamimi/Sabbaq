@@ -1,10 +1,13 @@
+import { intentScores } from "./intent";
 import model from "../../data/xgboost-ranker.json";
 import purchaseModel from "../../data/retailrocket-ranker.json";
+import telecomModel from "../../data/telecom-choice-ranker.json";
 import type { Plan, Ranking, TrackedEvent } from "./types";
 
 type Tree = [number[], number[], number[], number[], number[]];
 const catalogTrees = model.trees as Tree[];
 const purchaseTrees = purchaseModel.trees as Tree[];
+const telecomTrees = telecomModel.trees as Tree[];
 
 // rank:ndcg uses the untransformed margin. XGBoost's numeric splits and
 // accumulation are float32, including each leaf contribution.
@@ -24,6 +27,45 @@ function margin(features: number[], trees: Tree[], baseScore: number) {
     score = Math.fround(score + Math.fround(value[node]));
   }
   return score;
+}
+
+function monthlyPrice(plan: Plan) {
+  return plan.price * 30 / plan.days;
+}
+
+function monthlyData(plan: Plan) {
+  return plan.gb * 30 / plan.days;
+}
+
+function telecomCallTier(calls: string) {
+  if (calls.includes("غير محدودة") || calls.includes("غير محدود")) return 3;
+  const minutes = Number(calls.match(/[0-9]+/)?.[0]) || 0;
+  return minutes >= 500 ? 2 : minutes > 0 ? 1 : 0;
+}
+
+export function telecomChoiceAdjustments(plans: Plan[]) {
+  const monthlyMedian = (value: (plan: Plan) => number) =>
+    weightedMedian(plans.map(plan => ({ value: value(plan), weight: 1 })));
+  const priceAnchor = monthlyMedian(monthlyPrice);
+  const dataAnchor = monthlyMedian(monthlyData);
+  const predictions = plans.map(plan => {
+    const gb = monthlyData(plan);
+    // Transport finite quotas as low/high within this catalog. The survey's
+    // top data tier was unlimited, which no catalog gb value represents.
+    const dataTier = gb <= 0 ? 0 : gb < dataAnchor ? 1 : 2;
+    return {
+      id: plan.id,
+      margin: margin(
+        [monthlyPrice(plan) / priceAnchor, dataTier, telecomCallTier(plan.calls), 0],
+        telecomTrees,
+        telecomModel.baseScore,
+      ),
+    };
+  });
+  const average = predictions.reduce((sum, row) => sum + row.margin, 0) / predictions.length;
+  // The study models choices in another market. Keep it a bounded prior
+  // alongside the personalized score from this browsing session.
+  return new Map(predictions.map(row => [row.id, 0.15 * Math.tanh(row.margin - average)]));
 }
 
 function clickstreamAdjustment(events: TrackedEvent[], recent: Engagement[]) {
@@ -104,7 +146,6 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
     if (!plan || !eligible.includes(plan)) continue;
     const seconds = Math.min(30, Number(event.payload.seconds) || 0);
     const isDwell = event.type === "plan_card_dwell" || event.type === "plan_dwell";
-    if (isDwell && seconds < 1.4) continue;
     const entry = byPlan.get(id) ?? {
       plan, opened: 0, compared: 0, returned: 0, dwell: new Map<string, number>(), lastSeq: 0, time: 0,
     };
@@ -128,6 +169,10 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
   const now = ordered[0].time;
   const recent = ordered.filter(entry => now - entry.time <= 90).slice(0, 6);
   const clickAdjustments = clickstreamAdjustment(events, recent);
+  const telecomAdjustments = telecomChoiceAdjustments(eligible);
+  const learnedIntent = intentScores(events, new Set(eligible.map(plan => plan.id)));
+  const margins = [...learnedIntent.values()];
+  const meanIntent = margins.length ? margins.reduce((sum, value) => sum + value, 0) / margins.length : 0;
   const weights = recent.map((entry, age) => ({
     entry,
     weight: (1 + Math.min(entry.opened, 2) * 0.3 + Math.min(entry.compared, 1) * 0.45) * 0.54 ** age,
@@ -153,7 +198,10 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
       entry ? Math.min(300, Math.max(now - entry.time, (1 - decay) * 45)) : 300,
       operatorShare, distance, Math.abs(Math.log1p(plan.gb) - dataCenter), Math.min(12, count),
     ];
-    const score = predictMargin(features) + (clickAdjustments.get(plan.id) ?? 0);
+    const intent = learnedIntent.get(plan.id);
+    const learnedAdjustment = intent === undefined ? 0 : 0.65 * Math.tanh(intent - meanIntent);
+    const score = predictMargin(features) + (clickAdjustments.get(plan.id) ?? 0) + learnedAdjustment
+      + (telecomAdjustments.get(plan.id) ?? 0);
     const reasons: string[] = [];
     if (entry?.compared) reasons.push("أضفتها للمقارنة في هالجلسة");
     if (entry?.opened) reasons.push("فتحت تفاصيل الباقة");

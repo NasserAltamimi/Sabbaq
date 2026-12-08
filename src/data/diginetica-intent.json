@@ -1,0 +1,39 @@
+{
+  "weights": [
+    0.3208602022436486,
+    -0.25611940259355126,
+    -0.17401297552738282,
+    0.19153081455728427,
+    0.06475908592295225
+  ],
+  "source": "https://github.com/RecoHut-Datasets/diginetica",
+  "features": [
+    "logViews",
+    "logEventsSinceView",
+    "logSecondsSinceView",
+    "logViewSpan",
+    "logMaxGapAfterView"
+  ],
+  "evaluation": {
+    "viewsScanned": 350000,
+    "purchaseRows": 18025,
+    "trainingSessions": 1477,
+    "testSessions": 373,
+    "testFrom": "2016-05-11",
+    "lastViewed": {
+      "top1": 0.5656836461126006,
+      "top3": 0.8310991957104558,
+      "mrr": 0.7136128430699478
+    },
+    "mostViewed": {
+      "top1": 0.5924932975871313,
+      "top3": 0.871313672922252,
+      "mrr": 0.7429210051193965
+    },
+    "model": {
+      "top1": 0.6166219839142091,
+      "top3": 0.871313672922252,
+      "mrr": 0.7542821268692582
+    }
+  }
+}
