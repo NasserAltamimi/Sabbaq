@@ -190,7 +190,7 @@ function dashboard() {
   el("live-summary").innerHTML = price
     ? `<div><small>نطاق السعر المرجّح</small><strong>${n(price.low)}–${n(price.high)} ريال</strong></div>
        <div><small>آخر حدث غيّر الترتيب أو النطاق</small><b>${lastChange || "—"}</b></div>
-       <span class="model-label">XGBoost · محاكاة باقات + سجل نقرات عام</span>`
+       <span class="model-label">XGBoost · محاكاة باقات + Retailrocket</span>`
     : '<div><small>نطاق السعر المرجّح</small><strong>بانتظار تفاعل</strong></div><span>قف عند باقة أو افتح تفاصيلها لبدء الترشيح.</span>';
   const interest                         = {};
   for (const e of session.events)
