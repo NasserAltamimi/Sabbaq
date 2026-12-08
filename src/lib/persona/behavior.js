@@ -1,3 +1,4 @@
+import { intentScores } from "./intent.js";
 import model from "../../data/xgboost-ranker.json" with { type: "json" };
 import purchaseModel from "../../data/retailrocket-ranker.json" with { type: "json" };
                                                            
@@ -104,7 +105,6 @@ export function rankBehavior(events                , catalog        , eligible  
     if (!plan || !eligible.includes(plan)) continue;
     const seconds = Math.min(30, Number(event.payload.seconds) || 0);
     const isDwell = event.type === "plan_card_dwell" || event.type === "plan_dwell";
-    if (isDwell && seconds < 1.4) continue;
     const entry = byPlan.get(id) ?? {
       plan, opened: 0, compared: 0, returned: 0, dwell: new Map                (), lastSeq: 0, time: 0,
     };
@@ -128,6 +128,9 @@ export function rankBehavior(events                , catalog        , eligible  
   const now = ordered[0].time;
   const recent = ordered.filter(entry => now - entry.time <= 90).slice(0, 6);
   const clickAdjustments = clickstreamAdjustment(events, recent);
+  const learnedIntent = intentScores(events, new Set(eligible.map(plan => plan.id)));
+  const margins = [...learnedIntent.values()];
+  const meanIntent = margins.length ? margins.reduce((sum, value) => sum + value, 0) / margins.length : 0;
   const weights = recent.map((entry, age) => ({
     entry,
     weight: (1 + Math.min(entry.opened, 2) * 0.3 + Math.min(entry.compared, 1) * 0.45) * 0.54 ** age,
@@ -153,7 +156,9 @@ export function rankBehavior(events                , catalog        , eligible  
       entry ? Math.min(300, Math.max(now - entry.time, (1 - decay) * 45)) : 300,
       operatorShare, distance, Math.abs(Math.log1p(plan.gb) - dataCenter), Math.min(12, count),
     ];
-    const score = predictMargin(features) + (clickAdjustments.get(plan.id) ?? 0);
+    const intent = learnedIntent.get(plan.id);
+    const learnedAdjustment = intent === undefined ? 0 : 0.65 * Math.tanh(intent - meanIntent);
+    const score = predictMargin(features) + (clickAdjustments.get(plan.id) ?? 0) + learnedAdjustment;
     const reasons           = [];
     if (entry?.compared) reasons.push("أضفتها للمقارنة في هالجلسة");
     if (entry?.opened) reasons.push("فتحت تفاصيل الباقة");
