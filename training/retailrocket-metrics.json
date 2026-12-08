@@ -1,0 +1,55 @@
+{
+  "dataset": "https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset",
+  "license": "CC BY-NC-SA 4.0",
+  "event_counts": {
+    "view": 2664312,
+    "addtocart": 69332,
+    "transaction": 22457
+  },
+  "buying_visitors": 11719,
+  "test_start_utc": "2015-08-14T04:07:09.576000+00:00",
+  "before_first_cart_or_purchase": {
+    "train_sessions": 1810,
+    "test_sessions": 453,
+    "last_viewed": {
+      "top1": 0.7947,
+      "ndcg3": 0.89372
+    },
+    "most_viewed": {
+      "top1": 0.74614,
+      "ndcg3": 0.88103
+    },
+    "uci_ranker_no_price": {
+      "top1": 0.7947,
+      "ndcg3": 0.9015
+    },
+    "retailrocket_xgboost": {
+      "top1": 0.7947,
+      "ndcg3": 0.9004
+    }
+  },
+  "before_purchase_including_cart": {
+    "train_sessions": 2559,
+    "test_sessions": 654,
+    "last_viewed": {
+      "top1": 0.65902,
+      "ndcg3": 0.80686
+    },
+    "most_viewed": {
+      "top1": 0.64985,
+      "ndcg3": 0.81409
+    },
+    "uci_ranker_no_price": {
+      "top1": 0.65902,
+      "ndcg3": 0.81615
+    },
+    "retailrocket_xgboost": {
+      "top1": 0.80122,
+      "ndcg3": 0.91279
+    },
+    "cart_then_recency": {
+      "top1": 0.79817,
+      "ndcg3": 0.91069
+    }
+  }
+}

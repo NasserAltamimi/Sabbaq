@@ -49,9 +49,11 @@ const eventLabel: Record<string, string> = {
   plan_detail_opened: "فتح قسم",
   plan_dwell: "قرأ الباقة",
   compare_added: "أضاف للمقارنة",
+  compare_removed: "شال من المقارنة",
+  plan_search: "بحث عن باقة",
   compare_viewed: "فتح المقارنة",
   plan_saved: "حفظ باقة",
-  filter_applied: "صفّى بالمشغّل",
+  filter_applied: "صفّى الباقات",
   sort_changed: "غيّر الترتيب",
   scroll_depth: "نزل في القائمة",
   why_opened: "سأل ليش تناسبه",
@@ -81,6 +83,9 @@ let section = "";
 let why = false;
 let filter = "الكل";
 let sort = "match";
+let query = "";
+let category = "all";
+let listScroll = 0;
 const compare = new Set<string>();
 const saved = new Set<string>();
 const comparePositions = new Map<string, number>();
@@ -95,9 +100,7 @@ el("app").innerHTML = `
   <div class="actions">${btn("questions", "أسئلة الاختيار")}${btn("export", "تصدير الجلسة")}${btn("reset", "جلسة جديدة", "", "light")}</div>
 </header>
 <main>
-  <aside class="device" dir="rtl" aria-label="متجر موج">
-    <div class="notch"></div>
-    <div class="statusbar"><span>٩:٤١</span><span>موج</span></div>
+  <aside class="device" dir="rtl" aria-label="متجر الباقات">
     <div id="phone"></div>
     <div id="tray"></div>
   </aside>
@@ -138,6 +141,7 @@ let history: { step: number; value: number; label: string }[] = [];
 function track(type: string, payload: Payload = {}) {
   const eventScreen = type.startsWith("plan_card_") || type === "plan_impression" ? "list" : screen;
   session.track(type, eventScreen, payload);
+  if (type === "plan_impression" || type === "plan_card_view_ended") return;
   const next = scoreSession(answers, session.events, catalog);
   const old = result.ranking.map((r) => r.planId);
   const topChanged = next.ranking.slice(0, 3).some((r, i) => r.planId !== old[i]);
@@ -187,7 +191,7 @@ function dashboard() {
   el("live-summary").innerHTML = price
     ? `<div><small>نطاق السعر المرجّح</small><strong>${n(price.low)}–${n(price.high)} ريال</strong></div>
        <div><small>آخر حدث غيّر الترتيب أو النطاق</small><b>${lastChange || "—"}</b></div>
-       <span class="model-label">XGBoost · تدريب بالمحاكاة</span>`
+       <span class="model-label">XGBoost · محاكاة باقات + Retailrocket</span>`
     : '<div><small>نطاق السعر المرجّح</small><strong>بانتظار تفاعل</strong></div><span>قف عند باقة أو افتح تفاصيلها لبدء الترشيح.</span>';
   const interest: Record<string, number> = {};
   for (const e of session.events)
@@ -283,37 +287,73 @@ function ask(q: Question) {
 
 function planCard(id: string, pos: number) {
   const p = P(id);
-  const r = result.ranking.find((x) => x.planId === id);
-  return `<button class="plan" data-action="open" data-value="${id}" data-pos="${pos}" style="--c:${operatorColor[p.operator] ?? "#444"}">
-    <div class="top"><span class="op">${p.operator}</span>${saved.has(id) ? '<span class="heart">محفوظة</span>' : ""}${r && result.rankingSource ? `<span class="fit">${n(r.match)} مؤشر</span>` : ""}</div>
-    <b>${p.name}</b>
+  return `<div class="plan" data-value="${id}" data-pos="${pos}" style="--c:${operatorColor[p.operator] ?? "#334b68"}">
+    <div class="top"><span class="op">${p.operator}</span><span class="plan-kind">${planType(p) === "data" ? "بيانات فقط" : "مسبق الدفع"}</span></div>
+    ${btn("open", p.name, id, "plan-title", `data-pos="${pos}"`)}
     <div class="spec"><strong>${n(p.gb)}<small> جيجا</small></strong><span>${n(p.days)} يوم</span></div>
-    <div class="price">${n(p.price)} <small>ريال</small>${p.approx ? '<em>سعر تقريبي</em>' : ""}</div>
-  </button>`;
+    <div class="cadence">${p.calls}</div>
+    <div class="plan-footer"><div class="price">${money(p.price)} <small>ر.س</small>${p.approx ? '<em>سعر تقريبي</em>' : ""}</div>
+      ${btn("card-compare", compare.has(id) ? "تمت الإضافة" : "+ قارن", id, "compare-toggle",
+        `data-pos="${pos}" aria-pressed="${compare.has(id)}" aria-label="مقارنة ${p.name}"`)}
+    </div>
+  </div>`;
 }
 
-function list() {
+const planType = (plan: Plan) => plan.kind ?? "prepaid";
+const money = (price: number) => price.toLocaleString("ar-SA", { maximumFractionDigits: 2 });
+const searchable = (value: string) => value.toLowerCase().normalize("NFKD")
+  .replace(/[\u064b-\u065f]/g, "").replace(/[أإآ]/g, "ا")
+  .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+
+function populatePlans(recordListView: boolean) {
+  const excluded = new Set(result.excluded.map((e) => e.planId));
+  let order = [...result.ranking.map((r) => r.planId), ...catalog.map((p) => p.id).filter((id) => excluded.has(id))];
+  if (filter !== "الكل") order = order.filter((id) => P(id).operator === filter);
+  if (category !== "all") order = order.filter((id) => planType(P(id)) === category);
+  const terms = searchable(query.trim()).split(/\s+/).filter(Boolean);
+  order = order.filter((id) => {
+    const plan = P(id);
+    const content = searchable(`${plan.name} ${plan.operator} ${plan.operator === "stc" ? "سوا اس تي سي" : ""} ${plan.gb} جيجا`);
+    return terms.every(term => content.includes(term));
+  });
+  if (sort === "price") order.sort((a, b) => P(a).price - P(b).price);
+  if (sort === "price-desc") order.sort((a, b) => P(b).price - P(a).price);
+  if (sort === "data") order.sort((a, b) => P(b).gb - P(a).gb);
+  stopObserving?.();
+  el("plan-count").textContent = `${n(order.length)} باقة`;
+  el("plans").innerHTML = order.map((id, index) => planCard(id, index + 1)).join("") ||
+    '<p class="store-empty">ما لقينا باقات تطابق البحث والتصفية.</p>';
+  depths.clear();
+  if (recordListView) track("plan_list_viewed", { plan_ids: order });
+  stopObserving = observePlanCards(phone, seenCards, track);
+}
+
+function list(restoreScroll = false) {
   screen = "list";
   selected = "";
   why = false;
   section = "";
-  const personalized = answers.length > 0 || result.rankingSource === "xgboost";
-  const excluded = new Set(result.excluded.map((e) => e.planId));
-  let order = [...result.ranking.map((r) => r.planId), ...catalog.map((p) => p.id).filter((id) => excluded.has(id))];
-  if (filter !== "الكل") order = order.filter((id) => P(id).operator === filter);
-  if (sort === "price") order.sort((a, b) => P(a).price - P(b).price);
   const operators = ["الكل", ...new Set(catalog.map((p) => p.operator))];
-  let pos = 0;
+  const types = [["all", "الكل"], ["prepaid", "مسبق الدفع"], ["data", "بيانات فقط"]];
+  const sorts = [["match", "الأنسب لك"], ["price", "السعر من الأقل"], ["price-desc", "السعر من الأعلى"], ["data", "الأكثر بيانات"]];
+  const option = ([value, label]: string[], current: string) =>
+    `<option value="${value}"${value === current ? " selected" : ""}>${label}</option>`;
   render(
-    `<div class="storehead"><small>باقات مسبقة الدفع من المشغّلين</small><h2>${personalized ? "اخترنا لك" : "باقات الجوال"}</h2></div>
-    <div class="pills" role="group" aria-label="المشغّل">${operators.map((o) => btn("filter", o, o, o === filter ? "pill on" : "pill")).join("")}</div>
-    <div class="sortrow">${btn("sort", "الأنسب لك", "match", sort === "match" ? "on" : "")}${btn("sort", "الأقل سعرًا", "price", sort === "price" ? "on" : "")}</div>
-    <div class="plans">${order.map((id) => planCard(id, ++pos)).join("") || '<p class="muted">ما فيه باقات لهذا المشغّل.</p>'}</div>`,
+    `<div class="storehead">
+      <h1>باقات الجوال</h1><p>قارن خياراتك حسب السعر والبيانات والصلاحية.</p>
+      <label class="searchbox"><span aria-hidden="true">⌕</span><input id="plan-search" type="search" aria-label="ابحث عن باقة" placeholder="اسم الباقة، المشغّل، أو حجم البيانات" autocomplete="off"></label>
+    </div>
+    <div class="pills" role="group" aria-label="نوع الباقة">${types.map(([value, label]) => btn("category", label, value, category === value ? "pill on" : "pill", `aria-pressed="${category === value}"`)).join("")}</div>
+    <div class="store-toolbar"><span id="plan-count" aria-live="polite"></span>
+      <label>المشغّل <select id="operator-filter">${operators.map(name => option([name, name], filter)).join("")}</select></label>
+      <label>الترتيب <select id="plan-sort">${sorts.map(item => option(item, sort)).join("")}</select></label>
+    </div>
+    <div id="plans" class="plans"></div>`,
     trayHtml(),
   );
-  depths = new Set();
-  track("plan_list_viewed", { plan_ids: order });
-  stopObserving = observePlanCards(phone, seenCards, track);
+  (el("plan-search") as HTMLInputElement).value = query;
+  populatePlans(true);
+  if (restoreScroll) phone.scrollTop = listScroll;
 }
 
 function trayHtml() {
@@ -323,7 +363,7 @@ function trayHtml() {
 const meta = () => ({ plan_id: selected, list_position: position });
 
 function field(p: Plan, s: string) {
-  return { data: n(p.gb) + " جيجابايت لمدة " + n(p.days) + " يوم", calls: p.calls, international: p.international, social: p.social, price: n(p.price) + " ريال" + (p.note ? " · " + p.note : "") }[s];
+  return { data: n(p.gb) + " جيجابايت لمدة " + n(p.days) + " يوم", calls: p.calls, international: p.international, social: p.social, price: money(p.price) + " ريال" + (p.note ? " · " + p.note : "") }[s];
 }
 
 function detail() {
@@ -334,7 +374,7 @@ function detail() {
     `${btn("back", "→ الباقات", "", "link back")}
     <div class="hero" style="--c:${operatorColor[p.operator] ?? "#444"}"><span class="op">${p.operator}</span><h2>${p.name}</h2>
       <div class="big"><strong>${n(p.gb)}</strong><small>جيجا · ${n(p.days)} يوم</small></div>
-      <div class="price">${n(p.price)} ريال${p.approx ? " · سعر تقريبي" : ""}</div></div>
+      <div class="price">${money(p.price)} ريال${p.approx ? " · سعر تقريبي" : ""}</div></div>
     ${out ? `<p class="warn">ما رشّحناها لك: ${out.reason}</p>` : ""}
     <div class="acc">${Object.keys(sections)
       .map((s) => btn("section", `<span>${sections[s]}</span><span>${section === s ? "−" : "+"}</span>`, s, "row" + (section === s ? " open" : "")) + (section === s ? `<p class="ans">${field(p, s)}</p>` : ""))
@@ -356,7 +396,7 @@ function compareView() {
   const ids = [...compare];
   track("compare_viewed", { plan_ids: ids, list_positions: ids.map((id) => String(comparePositions.get(id) ?? 0)) });
   const rows: [string, (p: Plan) => string][] = [
-    ["السعر", (p) => n(p.price) + " ريال"],
+    ["السعر", (p) => money(p.price) + " ريال"],
     ["البيانات", (p) => n(p.gb) + " جيجا"],
     ["المدة", (p) => n(p.days) + " يوم"],
     ["المكالمات", (p) => p.calls],
@@ -414,6 +454,7 @@ document.addEventListener("click", (e) => {
     track("questions_skipped", { question_id: question.id });
     list();
   } else if (a === "open") {
+    listScroll = phone.scrollTop;
     selected = v;
     seenCards.add(selected);
     position = Number(t.dataset.pos);
@@ -451,15 +492,28 @@ document.addEventListener("click", (e) => {
   else if (a === "back") {
     dwell();
     track("store_back", selected ? meta() : {});
-    list();
-  } else if (a === "filter") {
-    filter = v;
-    track("filter_applied", { filter: "operator", value: v });
-    list();
-  } else if (a === "sort") {
-    sort = v;
-    track("sort_changed", { sort_by: v });
-    list();
+    list(true);
+  } else if (a === "category") {
+    category = v;
+    track("filter_applied", { filter: "category", value: v });
+    phone.querySelectorAll<HTMLElement>("[data-action=category]").forEach(button => {
+      const current = button.dataset.value === category;
+      button.classList.toggle("on", current);
+      button.setAttribute("aria-pressed", String(current));
+    });
+    populatePlans(true);
+  } else if (a === "card-compare") {
+    if (compare.delete(v)) {
+      comparePositions.delete(v);
+      track("compare_removed", { plan_id: v });
+    } else {
+      compare.add(v);
+      comparePositions.set(v, Number(t.dataset.pos));
+      track("compare_added", { plan_id: v, list_position: Number(t.dataset.pos) });
+    }
+    t.setAttribute("aria-pressed", String(compare.has(v)));
+    t.textContent = compare.has(v) ? "تمت الإضافة" : "+ قارن";
+    el("tray").innerHTML = trayHtml();
   } else if (a === "checkout") {
     dwell();
     screen = "checkout";
@@ -467,7 +521,7 @@ document.addEventListener("click", (e) => {
     const p = P(selected);
     render(
       `${btn("back", "→ الباقات", "", "link back")}<h2 class="ctitle">تأكيد الشراء</h2>
-      <div class="hero" style="--c:${operatorColor[p.operator] ?? "#444"}"><span class="op">${p.operator}</span><h2>${p.name}</h2><div class="price">${n(p.price)} ريال</div></div>
+      <div class="hero" style="--c:${operatorColor[p.operator] ?? "#444"}"><span class="op">${p.operator}</span><h2>${p.name}</h2><div class="price">${money(p.price)} ريال</div></div>
       <p class="muted">محاكاة. ما فيه دفع حقيقي.</p>`,
       `<div class="traybar">${btn("buy", "تأكيد الشراء التجريبي", "", "primary")}</div>`,
     );
@@ -486,6 +540,9 @@ document.addEventListener("click", (e) => {
     selected = "";
     filter = "الكل";
     sort = "match";
+    category = "all";
+    query = "";
+    listScroll = 0;
     compare.clear();
     saved.clear();
     comparePositions.clear();
@@ -496,6 +553,28 @@ document.addEventListener("click", (e) => {
     result = scoreSession([], [], catalog);
     start();
   }
+});
+
+phone.addEventListener("input", (event) => {
+  const input = event.target as HTMLInputElement;
+  if (input.id !== "plan-search" || event instanceof InputEvent && event.isComposing) return;
+  query = input.value;
+  populatePlans(false);
+});
+
+phone.addEventListener("change", (event) => {
+  const input = event.target as HTMLSelectElement | HTMLInputElement;
+  if (input.id === "operator-filter") {
+    filter = input.value;
+    track("filter_applied", { filter: "operator", value: filter });
+  } else if (input.id === "plan-sort") {
+    sort = input.value;
+    track("sort_changed", { sort_by: sort });
+  } else if (input.id === "plan-search") {
+    if (screen === "list") track("plan_search", { results: el("plans").querySelectorAll(".plan").length });
+    return;
+  } else return;
+  populatePlans(true);
 });
 
 phone.addEventListener("scroll", () => {

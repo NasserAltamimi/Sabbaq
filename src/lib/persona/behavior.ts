@@ -1,13 +1,19 @@
 import model from "../../data/xgboost-ranker.json";
+import purchaseModel from "../../data/retailrocket-ranker.json";
 import type { Plan, Ranking, TrackedEvent } from "./types";
 
 type Tree = [number[], number[], number[], number[], number[]];
-const trees = model.trees as Tree[];
+const catalogTrees = model.trees as Tree[];
+const purchaseTrees = purchaseModel.trees as Tree[];
 
 // rank:ndcg uses the untransformed margin. XGBoost's numeric splits and
 // accumulation are float32, including each leaf contribution.
 export function predictMargin(features: number[]) {
-  let score = Math.fround(model.baseScore);
+  return margin(features, catalogTrees, model.baseScore);
+}
+
+function margin(features: number[], trees: Tree[], baseScore: number) {
+  let score = Math.fround(baseScore);
   for (const [left, right, feature, value, missingLeft] of trees) {
     let node = 0;
     while (left[node] !== -1) {
@@ -18,6 +24,49 @@ export function predictMargin(features: number[]) {
     score = Math.fround(score + Math.fround(value[node]));
   }
   return score;
+}
+
+function clickstreamAdjustment(events: TrackedEvent[], recent: Engagement[]) {
+  const adjustments = new Map<string, number>();
+  const candidates = recent.filter(entry => entry.opened > 0);
+  if (candidates.length < 2) return adjustments;
+
+  const history = new Map<string, { count: number; first: number; last: number; position: number }>();
+  let total = 0;
+  let latest = 0;
+  for (const event of events) {
+    if (event.type !== "plan_opened") continue;
+    const time = Date.parse(event.ts) / 1000;
+    if (!Number.isFinite(time)) continue;
+    if (time - latest > 1800) {
+      history.clear();
+      total = 0;
+    }
+    const id = String(event.payload.plan_id);
+    const previous = history.get(id);
+    history.set(id, { count: (previous?.count ?? 0) + 1, first: previous?.first ?? time, last: time, position: total });
+    total++;
+    latest = time;
+  }
+  const predictions = candidates.flatMap(({ plan }) => {
+    const view = history.get(plan.id);
+    if (!view) return [];
+    const features = [
+      Math.min(8, view.count),
+      Math.min(12, total - 1 - view.position),
+      Math.min(12, total),
+      Math.log1p(Math.min(1800, latest - view.last)),
+      Math.log1p(Math.min(1800, view.last - view.first)),
+    ];
+    return [{ id: plan.id, score: margin(features, purchaseTrees, purchaseModel.baseScore) }];
+  });
+  if (predictions.length < 2) return adjustments;
+  const mean = predictions.reduce((sum, prediction) => sum + prediction.score, 0) / predictions.length;
+  // Cross-domain clicks are supporting evidence. Keep the contribution bounded
+  // so the catalog ranker retains control over dwell, comparison and data fit.
+  for (const prediction of predictions)
+    adjustments.set(prediction.id, 0.22 * Math.tanh(prediction.score - mean));
+  return adjustments;
 }
 
 export const behavioralEvents = new Set([
@@ -78,6 +127,7 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
   const ordered = [...byPlan.values()].sort((a, b) => b.lastSeq - a.lastSeq);
   const now = ordered[0].time;
   const recent = ordered.filter(entry => now - entry.time <= 90).slice(0, 6);
+  const clickAdjustments = clickstreamAdjustment(events, recent);
   const weights = recent.map((entry, age) => ({
     entry,
     weight: (1 + Math.min(entry.opened, 2) * 0.3 + Math.min(entry.compared, 1) * 0.45) * 0.54 ** age,
@@ -103,7 +153,7 @@ export function rankBehavior(events: TrackedEvent[], catalog: Plan[], eligible: 
       entry ? Math.min(300, Math.max(now - entry.time, (1 - decay) * 45)) : 300,
       operatorShare, distance, Math.abs(Math.log1p(plan.gb) - dataCenter), Math.min(12, count),
     ];
-    const score = predictMargin(features);
+    const score = predictMargin(features) + (clickAdjustments.get(plan.id) ?? 0);
     const reasons: string[] = [];
     if (entry?.compared) reasons.push("أضفتها للمقارنة في هالجلسة");
     if (entry?.opened) reasons.push("فتحت تفاصيل الباقة");
