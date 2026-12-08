@@ -14,6 +14,23 @@
 python training/train_clickstream.py /path/to/clickstream.zip --output src/data/clickstream-ranker.json
 ```
 
+### تجربة توقع الشراء على Retailrocket
+
+استُخدم [سجل Retailrocket المنشور من Roman Zykov](https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset) بترخيص [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) في تجربة بحثية. يتضمن سجل الأحداث ٢٬٧٥٦٬١٠١ مشاهدة وإضافة للسلة ومعاملة مجتمعة. استخدمنا أول جلسة شراء لكل زائر، واحتفظنا بالحالات اللي شاف فيها أكثر من منتج وكان المنتج المشترى ضمن آخر عشرة منتجات شاهدها. التقسيم حسب الوقت، وكل مدخل يسبق الحدث اللي نوقف عنده.
+
+| نقطة التنبؤ | جلسات الاختبار | المقارنة | المركز الأول | NDCG@3 |
+| --- | ---: | --- | ---: | ---: |
+| قبل أول إضافة للسلة أو الشراء | ٤٥٣ | نموذج UCI مع السعر مفقودًا | ٧٩٫٤٧٪ | ٠٫٩٠١٥٠ |
+| قبل أول إضافة للسلة أو الشراء | ٤٥٣ | نموذج Retailrocket | ٧٩٫٤٧٪ | ٠٫٩٠٠٤٠ |
+| قبل الشراء مع إتاحة أحداث السلة | ٦٥٤ | السلة ثم آخر مشاهدة | ٧٩٫٨٢٪ | ٠٫٩١٠٦٩ |
+| قبل الشراء مع إتاحة أحداث السلة | ٦٥٤ | نموذج Retailrocket | ٨٠٫١٢٪ | ٠٫٩١٢٧٩ |
+
+هذه الأرقام تقيس ترتيب المنتج المشترى بين المنتجات المشاهدة في جلسات شراء مؤهلة. نموذج الديمو يواصل استخدام ترتيب الباقات مع نموذج UCI المساند. نتائج Retailrocket وكود التقييم متاحة هنا، وملف الأحداث وأوزان التجربة تبقى محلية.
+
+```sh
+python training/train_retailrocket.py /path/to/events.csv.zip --uci-model src/data/clickstream-ranker.json --output /path/to/retailrocket-results
+```
+
 ## التشغيل المحلي
 
 استخدم Node.js 22.12 أو أحدث، ثم نفّذ:
