@@ -2,6 +2,7 @@ import tree from "./data/questions.json" with { type: "json" };
 import inventory from "./data/catalog.json" with { type: "json" };
 import { scoreSession } from "./lib/persona/engine.js";
 import { behavioralEvents } from "./lib/persona/behavior.js";
+import { findTradeoff,               } from "./lib/persona/tradeoff.js";
 import { observePlanCards } from "./lib/browse.js";
 import { createSession } from "./lib/session.js";
 import { answerTree, radar, matchBars, confidenceLine, operatorInterest } from "./lib/charts.js";
@@ -49,6 +50,7 @@ const eventLabel                         = {
   plan_dwell: "قرأ الباقة",
   compare_added: "أضاف للمقارنة",
   compare_removed: "شال من المقارنة",
+  tradeoff_selected: "حدّد أولويته في المفاضلة",
   plan_search: "بحث عن باقة",
   compare_viewed: "فتح المقارنة",
   plan_saved: "حفظ باقة",
@@ -75,6 +77,8 @@ let entered = 0;
 let result               = scoreSession([], [], catalog);
 let previous           = [];
 let lastChange = "";
+let tradeoff                      ;
+let tradeoffPriority                            ;
 const seenCards = new Set        ();
 let selected = "";
 let position = 0;
@@ -146,7 +150,7 @@ function track(type        , payload          = {}) {
   const topChanged = next.ranking.slice(0, 3).some((r, i) => r.planId !== old[i]);
   const rangeChanged = next.priceInterest?.center !== result.priceInterest?.center;
   const planId = String(payload.plan_id ?? "");
-  if (behavioralEvents.has(type) && (topChanged || rangeChanged)) {
+  if (type === "tradeoff_selected" || behavioralEvents.has(type) && (topChanged || rangeChanged)) {
     previous = old;
     const before = old.indexOf(planId);
     const after = next.ranking.findIndex(r => r.planId === planId);
@@ -157,9 +161,14 @@ function track(type        , payload          = {}) {
     previous = old;
   }
   result = next;
+  if (!tradeoff && (type === "plan_opened" || type === "compare_added")) {
+    const eligible = new Set(result.ranking.map(row => row.planId));
+    tradeoff = findTradeoff(session.events, catalog.filter(plan => eligible.has(plan.id)));
+  }
   if (!quiet.has(type) && type !== "section_closed")
     history.push({ step: history.length, value: result.persona.confidence, label: eventLabel[type] ?? type });
   dashboard();
+  renderTradeoff();
 }
 
 /* ---------- لوحة الحكّام ---------- */
@@ -178,7 +187,7 @@ function dashboard() {
   const kpi = (label        , value        , extra = "") => `<div class="kpi"><small>${label}</small><b>${value}</b>${extra}</div>`;
   el("kpis").innerHTML =
     kpi("مؤشر النشاط", n(p.confidence) + " من ١٠٠", `<div class="bar"><i style="width:${p.confidence}%"></i></div>`) +
-    kpi("التوصية الأولى", top && result.rankingSource ? P(top.planId).name : "—") +
+    kpi("التوصية الأولى", top && (result.rankingSource || tradeoffPriority) ? P(top.planId).name : "—") +
     kpi("أحداث مسجّلة", n(session.events.length), `<span>${n(session.events.filter(event => behavioralEvents.has(event.type)).length)} أحداث سلوكية</span>`) +
     kpi("باقات مستبعدة", n(result.excluded.length), `<span>من ${n(catalog.length)} باقة</span>`);
 
@@ -209,7 +218,7 @@ function dashboard() {
         return `<div class="rank ${move ? "moved" : ""}" data-plan-id="${r.planId}" data-model-score="${r.score}">
         <span class="pos">${n(i + 1)}</span>
         <div class="body"><div class="title"><b>${plan.name}</b><small style="--c:${operatorColor[plan.operator] ?? "#444"}">${plan.operator}</small>${move}</div>
-          <div class="match"><div class="bar"><i style="width:${r.match}%"></i></div><span>${result.rankingSource ? n(r.match) + " مؤشر" : n(r.match) + " تطابق أولي"}</span></div>
+          <div class="match"><div class="bar"><i style="width:${r.match}%"></i></div><span>${tradeoffPriority && tradeoff?.[tradeoffPriority].id === r.planId ? "اختيارك" : result.rankingSource ? n(r.match) + " مؤشر" : n(r.match) + " تطابق أولي"}</span></div>
           <ul>${r.reasons.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>`;
     })
     .join("");
@@ -230,6 +239,8 @@ function dashboard() {
         ? Object.entries(d).map(([k, v]) => `<span class="plus">+${n(v)} ${readable(k)}</span>`).join("")
         : behavioralEvents.has(e.type)
           ? '<span class="none">إشارة للنموذج</span>'
+          : e.type === "tradeoff_selected"
+          ? '<span class="plus">أولوية صريحة</span>'
           : e.type === "question_answered"
           ? answerEffect(String(e.payload.question_id), String(e.payload.option_id))
           : '<span class="none">بدون أثر</span>';
@@ -247,6 +258,7 @@ function answerEffect(qid        , oid        ) {
 function describe(p         ) {
   const out           = [];
   if (p.plan_id) out.push(P(String(p.plan_id))?.name ?? "");
+  if (p.priority) out.push(p.priority === "saving" ? "التوفير" : "بيانات أكثر");
   if (p.section) out.push(sections[String(p.section)] ?? "");
   if (p.question_id) {
     const q = Q(String(p.question_id));
@@ -268,6 +280,34 @@ function render(html        , tray = "") {
   phone.scrollTop = 0;
   phone.innerHTML = html;
   el("tray").innerHTML = tray;
+  renderTradeoff();
+}
+
+function renderTradeoff() {
+  const slot = document.getElementById("tradeoff");
+  if (!slot || !tradeoff) return;
+  const state = tradeoffPriority ?? "ask";
+  if (slot.dataset.state === state) return;
+  slot.dataset.state = state;
+  const { saving, data } = tradeoff;
+  const card = (plan      , priority                , label        , benefit        ) => {
+    const chosen = tradeoffPriority === priority;
+    return `<button class="tradeoff-option" data-action="tradeoff" data-value="${priority}" aria-pressed="${chosen}">
+      <span class="tradeoff-option-label">${label}${chosen ? " ✓" : ""}</span>
+      <strong>${plan.name}</strong>
+      <span>${money(plan.price)} ريال · ${n(plan.gb)} جيجا${plan.approx ? " · السعر تقريبي" : ""}</span>
+      <b>${benefit}</b>
+    </button>`;
+  };
+  slot.innerHTML = `<section class="tradeoff" aria-labelledby="tradeoff-title">
+    <h2 id="tradeoff-title">وش الأهم لك؟</h2>
+    <p>مدة كل باقة ${n(saving.days)} يوم.${saving.approx || data.approx ? " فرق السعر تقريبي." : ""} اختر بين التوفير والبيانات الإضافية.</p>
+    <div class="tradeoff-options">
+      ${card(saving, "saving", "أبي أوفّر", `وفّر ${money(data.price - saving.price)} ريال`)}
+      ${card(data, "data", "أبي بيانات أكثر", `+${n(data.gb - saving.gb)} جيجا مقابل ${money(data.price - saving.price)} ريال زيادة`)}
+    </div>
+    <p class="tradeoff-status" role="status">${tradeoffPriority ? `ترشيحك الأول الحين ${tradeoff[tradeoffPriority].name} حسب اختيارك.` : ""}</p>
+  </section>`;
 }
 
 function ask(q          ) {
@@ -347,7 +387,7 @@ function list(restoreScroll = false) {
       <label>المشغّل <select id="operator-filter">${operators.map(name => option([name, name], filter)).join("")}</select></label>
       <label>الترتيب <select id="plan-sort">${sorts.map(item => option(item, sort)).join("")}</select></label>
     </div>
-    <div id="plans" class="plans"></div>`,
+    <div id="tradeoff"></div><div id="plans" class="plans"></div>`,
     trayHtml(),
   );
   (el("plan-search")                    ).value = query;
@@ -374,6 +414,7 @@ function detail() {
     <div class="hero" style="--c:${operatorColor[p.operator] ?? "#444"}"><span class="op">${p.operator}</span><h2>${p.name}</h2>
       <div class="big"><strong>${n(p.gb)}</strong><small>جيجا · ${n(p.days)} يوم</small></div>
       <div class="price">${money(p.price)} ريال${p.approx ? " · سعر تقريبي" : ""}</div></div>
+    <div id="tradeoff"></div>
     ${out ? `<p class="warn">ما رشّحناها لك: ${out.reason}</p>` : ""}
     <div class="acc">${Object.keys(sections)
       .map((s) => btn("section", `<span>${sections[s]}</span><span>${section === s ? "−" : "+"}</span>`, s, "row" + (section === s ? " open" : "")) + (section === s ? `<p class="ans">${field(p, s)}</p>` : ""))
@@ -405,6 +446,7 @@ function compareView() {
   ];
   render(
     `${btn("back", "→ الباقات", "", "link back")}<h2 class="ctitle">المقارنة</h2>
+    <div id="tradeoff"></div>
     <table class="cmp"><thead><tr><th></th>${ids.map((id) => `<th>${P(id).name}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(([label, f]) => `<tr><th>${label}</th>${ids.map((id) => `<td>${f(P(id))}</td>`).join("")}</tr>`).join("")}</tbody></table>`,
   );
@@ -463,6 +505,12 @@ document.addEventListener("click", (e) => {
     why = false;
     track("plan_opened", meta());
     detail();
+  } else if (a === "tradeoff") {
+    if (!tradeoff || (v !== "saving" && v !== "data") || tradeoffPriority === v) return;
+    tradeoffPriority = v;
+    track("tradeoff_selected", { priority: v, plan_id: tradeoff[v].id, alternative_id: tradeoff[v === "saving" ? "data" : "saving"].id });
+    if (screen === "list" && sort === "match") populatePlans(false);
+    document.querySelector             ('#tradeoff [aria-pressed="true"]')?.focus({ preventScroll: true });
   } else if (a === "section") {
     section = section === v ? "" : v;
     track(section ? "plan_detail_opened" : "section_closed", { ...meta(), section: v });
@@ -548,6 +596,8 @@ document.addEventListener("click", (e) => {
     seenCards.clear();
     previous = [];
     lastChange = "";
+    tradeoff = undefined;
+    tradeoffPriority = undefined;
     history = [];
     result = scoreSession([], [], catalog);
     start();
