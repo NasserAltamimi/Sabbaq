@@ -1,13 +1,19 @@
+import { behavioralEvents } from "./behavior";
 import type { Plan, Ranking, TrackedEvent } from "./types";
 
 export type Tradeoff = { saving: Plan; data: Plan };
 
-export function findTradeoff(plans: Plan[]): Tradeoff | undefined {
-  for (const [index, first] of plans.entries()) {
-    for (const second of plans.slice(index + 1)) {
-      const [saving, data] = first.price <= second.price ? [first, second] : [second, first];
-      if (data.price > saving.price && data.gb > saving.gb) return { saving, data };
-    }
+export function findTradeoff(plans: Plan[], events: TrackedEvent[], currentPlanId: string): Tradeoff | undefined {
+  const explored = new Set(events
+    .filter(event => behavioralEvents.has(event.type)
+      && (event.type !== "plan_dwell" || Number(event.payload.seconds) > 0))
+    .map(event => String(event.payload.plan_id)));
+  const current = plans.find(plan => plan.id === currentPlanId && explored.has(plan.id));
+  if (!current) return;
+  for (const other of plans) {
+    if (other.id === current.id || !explored.has(other.id)) continue;
+    const [saving, data] = current.price <= other.price ? [current, other] : [other, current];
+    if (data.price > saving.price && data.gb > saving.gb) return { saving, data };
   }
 }
 
